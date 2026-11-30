@@ -65,11 +65,24 @@ function lagValgfrittDatofelt() {
 
 export const MERKING_MAKS_TEGN = 30;
 
+/**
+ * Feilene rapporteres på `merking`, ikke på enkeltmerket (`merking.0`), fordi merkingfeltene
+ * og feiloppsummeringen bare kjenner feltet som helhet.
+ */
 const merkingSchema = z
-  .string()
-  .trim()
-  .min(1, "Merking kan ikke være tom")
-  .max(MERKING_MAKS_TEGN, `Merking kan ikke være lengre enn ${MERKING_MAKS_TEGN} tegn`);
+  .array(z.string().trim())
+  .superRefine((merker, ctx) => {
+    if (merker.some((merke) => merke.length === 0)) {
+      ctx.addIssue({ code: "custom", message: "Merking kan ikke være tom" });
+    } else if (merker.some((merke) => merke.length > MERKING_MAKS_TEGN)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Merking kan ikke være lengre enn ${MERKING_MAKS_TEGN} tegn`,
+      });
+    }
+  })
+  .optional()
+  .default([]);
 
 const arbeidsgivereSchema = z
   .array(z.string())
@@ -149,7 +162,7 @@ export const opprettSakSchema = z
       .array(z.string().trim().min(1, "Misbruktype kan ikke være tom"))
       .optional()
       .default([]),
-    merking: z.array(merkingSchema).optional().default([]),
+    merking: merkingSchema,
     enhet: påkrevdTekst("Velg enhet"),
     arbeidsgivere: arbeidsgivereSchema,
     ytelser: z.array(ytelseRadSchema).optional().default([]),
@@ -189,7 +202,7 @@ export const redigerSaksinformasjonSchema = z
       .array(z.string().trim().min(1, "Misbruktype kan ikke være tom"))
       .optional()
       .default([]),
-    merking: z.array(merkingSchema).optional().default([]),
+    merking: merkingSchema,
     arbeidsgivere: arbeidsgivereSchema,
     ytelser: z.array(ytelseRadSchema).optional().default([]),
   })
