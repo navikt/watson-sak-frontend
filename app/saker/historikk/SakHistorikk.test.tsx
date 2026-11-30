@@ -2,7 +2,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { act } from "react";
 import { createMemoryRouter, data, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HISTORIKK_TITTEL_MAKS_TEGN, historikkSkjema } from "./historikk-skjema";
+import {
+  HISTORIKK_BESKRIVELSE_MAKS_TEGN,
+  HISTORIKK_TITTEL_MAKS_TEGN,
+  historikkSkjema,
+} from "./historikk-skjema";
 import type { SakHendelse } from "./typer";
 import { SakHistorikk } from "./SakHistorikk";
 
@@ -26,6 +30,7 @@ vi.mock("@navikt/ds-react", async (importOriginal) => {
       description: _description,
       hideLabel: _hideLabel,
       resize: _resize,
+      maxLength,
       ...props
     }: React.ComponentPropsWithoutRef<"textarea"> & {
       label?: React.ReactNode;
@@ -36,7 +41,10 @@ vi.mock("@navikt/ds-react", async (importOriginal) => {
     }) => (
       <label>
         {label}
-        <textarea {...props} />
+        <textarea {...props} maxLength={maxLength} />
+        {maxLength !== undefined && (
+          <span>{maxLength - String(props.value ?? "").length} tegn igjen</span>
+        )}
       </label>
     ),
   };
@@ -540,6 +548,23 @@ describe("SakHistorikk", () => {
     if (!resultat.success) {
       expect(resultat.error.issues[0].message).toBe("Maks 100 tegn");
     }
+  });
+
+  it("viser 1000 tegn igjen i beskrivelsesfeltet når det er tomt", async () => {
+    await renderMedRouter(
+      <SakHistorikk redigerbar={true} sakId={1} hendelser={[lagBackendHendelse()]} />,
+    );
+
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Legg til" }));
+    });
+    await waitFor(() => {});
+
+    expect(screen.getByText(`${HISTORIKK_BESKRIVELSE_MAKS_TEGN} tegn igjen`)).toBeDefined();
+    expect(document.querySelector("textarea")).toHaveProperty(
+      "maxLength",
+      HISTORIKK_BESKRIVELSE_MAKS_TEGN,
+    );
   });
 
   it("skjuler Legg til uten å skjule redigering av eksisterende manuell historikk", async () => {

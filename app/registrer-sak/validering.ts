@@ -63,7 +63,13 @@ function lagValgfrittDatofelt() {
     );
 }
 
-const merkingSchema = z.string().trim().min(1, "Merking kan ikke være tom");
+export const MERKING_MAKS_TEGN = 30;
+
+const merkingSchema = z
+  .string()
+  .trim()
+  .min(1, "Merking kan ikke være tom")
+  .max(MERKING_MAKS_TEGN, `Merking kan ikke være lengre enn ${MERKING_MAKS_TEGN} tegn`);
 
 const arbeidsgivereSchema = z
   .array(z.string())
