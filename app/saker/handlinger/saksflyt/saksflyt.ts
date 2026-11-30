@@ -83,7 +83,7 @@ export type Feltvisning = {
   beskrivelse?: string;
   /** Låste valg vises som en nedtrekksliste. */
   valg?: readonly string[];
-  /** Tekstfeltet vises på én linje og har maks lengde. Andre tekstfelt er flerlinjede. */
+  /** Maks antall tegn i tekstfeltet. Viser tegnteller og valideres før innsending. */
   maksLengde?: number;
   /** Feltet vises smalt med enheten til høyre, for eksempel «kr» eller «timer». */
   enhet?: string;
