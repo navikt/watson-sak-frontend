@@ -217,23 +217,12 @@ function Resultatfelt({
           </HStack>
         </RadioGroup>
       );
-    case "tekst": {
-      if (visning.maksLengde !== undefined) {
-        return (
-          <TextField
-            label={etikett}
-            description={visning.beskrivelse}
-            value={verdi}
-            error={feil[felt.felt]}
-            autoComplete="off"
-            onChange={(event) => onChange(felt.felt, event.target.value)}
-          />
-        );
-      }
+    case "tekst":
       return (
         <Textarea
           label={etikett}
           description={visning.beskrivelse}
+          maxLength={visning.maksLengde}
           value={verdi}
           error={feil[felt.felt]}
           minRows={2}
@@ -241,7 +230,6 @@ function Resultatfelt({
           onChange={(event) => onChange(felt.felt, event.target.value)}
         />
       );
-    }
     case "tall":
     case "heltall":
       return (

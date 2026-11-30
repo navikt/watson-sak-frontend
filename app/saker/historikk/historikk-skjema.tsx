@@ -14,6 +14,10 @@ import {
   VStack,
 } from "@navikt/ds-react";
 import { z } from "zod";
+import { TekstfeltMedTeller } from "~/komponenter/TekstfeltMedTeller";
+
+export const HISTORIKK_TITTEL_MAKS_TEGN = 100;
+export const HISTORIKK_BESKRIVELSE_MAKS_TEGN = 1000;
 
 export function parseDato(dato: string): Date | null {
   const deler = dato.split(".");
@@ -36,8 +40,14 @@ export function formaterTid(date: Date): string {
 
 export const historikkSkjema = z
   .object({
-    tittel: z.string({ error: "Tittel er påkrevd" }).min(1, "Tittel er påkrevd"),
-    notat: z.string().max(500, "Maks 500 tegn").optional(),
+    tittel: z
+      .string({ error: "Tittel er påkrevd" })
+      .min(1, "Tittel er påkrevd")
+      .max(HISTORIKK_TITTEL_MAKS_TEGN, `Maks ${HISTORIKK_TITTEL_MAKS_TEGN} tegn`),
+    notat: z
+      .string()
+      .max(HISTORIKK_BESKRIVELSE_MAKS_TEGN, `Maks ${HISTORIKK_BESKRIVELSE_MAKS_TEGN} tegn`)
+      .optional(),
     dato: z.string({ error: "Dato er påkrevd" }).min(1, "Dato er påkrevd"),
     tid: z.string({ error: "Klokkeslett er påkrevd" }).min(1, "Klokkeslett er påkrevd"),
   })
@@ -83,8 +93,9 @@ export function HistorikkSkjemaFelter({
 
   return (
     <VStack gap="space-4">
-      <TextField
+      <TekstfeltMedTeller
         {...getInputProps(fields.tittel, { type: "text" })}
+        maxLength={HISTORIKK_TITTEL_MAKS_TEGN}
         label="Tittel"
         autoComplete="off"
         error={fields.tittel.errors?.[0]}
@@ -92,7 +103,7 @@ export function HistorikkSkjemaFelter({
       <Textarea
         {...getTextareaProps(fields.notat)}
         label="Beskrivelse"
-        maxLength={500}
+        maxLength={HISTORIKK_BESKRIVELSE_MAKS_TEGN}
         error={fields.notat.errors?.[0]}
       />
       <input

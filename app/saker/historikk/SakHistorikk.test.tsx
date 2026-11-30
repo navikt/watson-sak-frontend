@@ -2,6 +2,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { act } from "react";
 import { createMemoryRouter, data, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  HISTORIKK_BESKRIVELSE_MAKS_TEGN,
+  HISTORIKK_TITTEL_MAKS_TEGN,
+  historikkSkjema,
+} from "./historikk-skjema";
 import type { SakHendelse } from "./typer";
 import { SakHistorikk } from "./SakHistorikk";
 
@@ -25,6 +30,7 @@ vi.mock("@navikt/ds-react", async (importOriginal) => {
       description: _description,
       hideLabel: _hideLabel,
       resize: _resize,
+      maxLength,
       ...props
     }: React.ComponentPropsWithoutRef<"textarea"> & {
       label?: React.ReactNode;
@@ -35,7 +41,10 @@ vi.mock("@navikt/ds-react", async (importOriginal) => {
     }) => (
       <label>
         {label}
-        <textarea {...props} />
+        <textarea {...props} maxLength={maxLength} />
+        {maxLength !== undefined && (
+          <span>{maxLength - String(props.value ?? "").length} tegn igjen</span>
+        )}
       </label>
     ),
   };
@@ -510,6 +519,52 @@ describe("SakHistorikk", () => {
 
     expect((screen.getByLabelText("Dato") as HTMLInputElement).value).toBe("06.05.2026");
     expect((screen.getByLabelText("Klokkeslett") as HTMLInputElement).value).toBe("09:42");
+  });
+
+  it("viser tegnteller og validerer makslengde for historikktittel", async () => {
+    await renderMedRouter(
+      <SakHistorikk redigerbar={true} sakId={1} hendelser={[lagBackendHendelse()]} />,
+    );
+
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Legg til" }));
+    });
+    await waitFor(() => {});
+
+    const tittel = screen.getByLabelText("Tittel") as HTMLInputElement;
+    expect(screen.getByText("100 tegn igjen")).toBeDefined();
+
+    fireEvent.change(tittel, { target: { value: "x".repeat(HISTORIKK_TITTEL_MAKS_TEGN + 1) } });
+    expect(screen.getByText("1 tegn for mye")).toBeDefined();
+    expect(tittel.value).toHaveLength(HISTORIKK_TITTEL_MAKS_TEGN + 1);
+
+    const resultat = historikkSkjema.safeParse({
+      tittel: "x".repeat(HISTORIKK_TITTEL_MAKS_TEGN + 1),
+      notat: "",
+      dato: "01.01.2020",
+      tid: "12:00",
+    });
+    expect(resultat.success).toBe(false);
+    if (!resultat.success) {
+      expect(resultat.error.issues[0].message).toBe("Maks 100 tegn");
+    }
+  });
+
+  it("viser 1000 tegn igjen i beskrivelsesfeltet når det er tomt", async () => {
+    await renderMedRouter(
+      <SakHistorikk redigerbar={true} sakId={1} hendelser={[lagBackendHendelse()]} />,
+    );
+
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Legg til" }));
+    });
+    await waitFor(() => {});
+
+    expect(screen.getByText(`${HISTORIKK_BESKRIVELSE_MAKS_TEGN} tegn igjen`)).toBeDefined();
+    expect(document.querySelector("textarea")).toHaveProperty(
+      "maxLength",
+      HISTORIKK_BESKRIVELSE_MAKS_TEGN,
+    );
   });
 
   it("skjuler Legg til uten å skjule redigering av eksisterende manuell historikk", async () => {

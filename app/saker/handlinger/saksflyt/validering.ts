@@ -47,15 +47,15 @@ function validerFelt(felt: Skjemafelt, verdi: string, verdier: Verdier): string 
   if (verdi.trim() === "") {
     return resultatFeltErPaakrevd(felt, verdier) ? `${felt.etikett} må fylles ut` : undefined;
   }
-  // Enlinjefelt følger samme regler som backend: lengde i tegn (ikke UTF-16-enheter), ingen kontrolltegn.
+  // Tekstfelt følger samme regler som backend: lengde i tegn (ikke UTF-16-enheter), ingen usynlige tegn.
   const { maksLengde } = feltvisning[felt.felt] ?? {};
   if (maksLengde !== undefined) {
     const trimmet = verdi.trim();
     if ([...trimmet].length > maksLengde) {
       return `${felt.etikett} kan ha opptil ${maksLengde} tegn`;
     }
-    if (/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(trimmet)) {
-      return `${felt.etikett} kan ikke inneholde linjeskift eller usynlige tegn`;
+    if (/(?!\n|\r)[\p{Cc}\p{Cf}\u2028\u2029]/u.test(trimmet)) {
+      return `${felt.etikett} kan ikke inneholde usynlige tegn`;
     }
   }
   if (felt.datatype === "belop") {

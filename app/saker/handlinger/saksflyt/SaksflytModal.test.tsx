@@ -381,6 +381,52 @@ describe("SaksflytModal", () => {
     });
   });
 
+  it.each(["Henlagt", "Frifinnelse"] as const)(
+    "validerer årsak for %s med tegnteller og maks 200 tegn",
+    async (resultat) => {
+      renderModal({ steg: "POLITI", status: "VENTER_PA_RESULTAT" });
+      klikk("Registrer resultat");
+      fireEvent.click(await screen.findByRole("radio", { name: resultat }));
+      klikk("Neste");
+
+      await screen.findByRole("heading", { name: resultat });
+      const aarsak = screen.getByLabelText("Årsak (påkrevd)");
+      expect(aarsak.tagName).toBe("TEXTAREA");
+      expect(screen.getByText("200 tegn igjen")).toBeDefined();
+
+      fireEvent.change(aarsak, { target: { value: "a".repeat(201) } });
+      expect(screen.getByText("1 tegn for mye")).toBeDefined();
+
+      klikk("Lagre og avslutt");
+      expect(screen.getByText("Årsak kan ha opptil 200 tegn")).toBeDefined();
+      expect(submitMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["Henlagt", "Frifinnelse"] as const)(
+    "godtar linjeskift i årsaken til %s",
+    async (resultat) => {
+      renderModal({ steg: "POLITI", status: "VENTER_PA_RESULTAT" });
+      klikk("Registrer resultat");
+      fireEvent.click(await screen.findByRole("radio", { name: resultat }));
+      klikk("Neste");
+
+      await screen.findByRole("heading", { name: resultat });
+      const begrunnelse = "Første linje\nAndre linje";
+      fireEvent.change(screen.getByLabelText("Årsak (påkrevd)"), {
+        target: { value: begrunnelse },
+      });
+      klikk("Lagre og avslutt");
+
+      expect(await screen.findByText("Lagret")).toBeDefined();
+      expect(sendtSkjema()).toMatchObject({
+        steg: "AVSLUTTET",
+        "resultat.politi.type": resultat === "Henlagt" ? "HENLAGT" : "FRIFINNELSE",
+        "resultat.politi.begrunnelse": begrunnelse,
+      });
+    },
+  );
+
   it("lukker modalen med Avbryt fra valget av resultat", async () => {
     const { onClose } = renderModal({ steg: "POLITI", status: "VENTER_PA_RESULTAT" });
     klikk("Registrer resultat");

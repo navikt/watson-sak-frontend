@@ -30,4 +30,29 @@ describe("oppgavefeltSkjema", () => {
       true,
     );
   });
+
+  it("godtar beskrivelse på 2 500 tegn", () => {
+    expect(
+      oppgavefeltSkjema.safeParse({
+        ...gyldig,
+        beskrivelse: "a".repeat(2500),
+        gjelderverdiPåkrevd: "nei",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("avviser beskrivelse på 2 501 tegn med riktig feilmelding", () => {
+    const resultat = oppgavefeltSkjema.safeParse({
+      ...gyldig,
+      beskrivelse: "a".repeat(2501),
+      gjelderverdiPåkrevd: "nei",
+    });
+
+    expect(resultat.error?.issues).toEqual([
+      expect.objectContaining({
+        path: ["beskrivelse"],
+        message: "Beskrivelsen kan ikke være lengre enn 2500 tegn",
+      }),
+    ]);
+  });
 });
