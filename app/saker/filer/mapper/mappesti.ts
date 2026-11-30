@@ -3,7 +3,7 @@ import { z } from "zod";
 /** Skilletegnet mellom nivåene i en mappesti, f.eks. «Bank/Kontoutskrifter». */
 const SKILLETEGN = "/";
 
-const MAKS_SEGMENTLENGDE = 100;
+export const MAKS_SEGMENTLENGDE = 100;
 const MAKS_STILENGDE = 1000;
 const KONTROLLTEGN = /\p{Cc}/u;
 

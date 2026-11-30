@@ -1,10 +1,18 @@
 import { FolderFileIcon, FolderPlusIcon, PencilIcon } from "@navikt/aksel-icons";
-import { Alert, Button, Modal, Select, TextField, VStack } from "@navikt/ds-react";
+import { Alert, Button, Modal, Select, VStack } from "@navikt/ds-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { sporHendelse } from "~/analytics/analytics";
+import { TekstfeltMedTeller } from "~/komponenter/TekstfeltMedTeller";
 import { Innsendingsfeil } from "~/feilhåndtering/Innsendingsfeil";
 import type { Innsendingstekster } from "~/feilhåndtering/feilmeldinger";
-import { erLikEllerUnder, forelder, mappenavn, mappenavnSchema, slåSammen } from "./mappesti";
+import {
+  erLikEllerUnder,
+  forelder,
+  MAKS_SEGMENTLENGDE,
+  mappenavn,
+  mappenavnSchema,
+  slåSammen,
+} from "./mappesti";
 import { useMappehandling } from "./useMappehandling";
 
 const ROTNIVÅ = "";
@@ -161,12 +169,12 @@ export function OpprettMappeModal({ sakId, mapper, onClose }: OpprettMappeModalP
       onSubmit={lagre}
       onClose={onClose}
     >
-      <TextField
+      <TekstfeltMedTeller
         label="Mappenavn"
         value={navn}
         onChange={(event) => settNavn(event.target.value)}
         error={valideringsfeil}
-        maxLength={100}
+        maxLength={MAKS_SEGMENTLENGDE}
         autoComplete="off"
       />
       <MappevelgerSelect
@@ -223,12 +231,12 @@ export function GiNyttNavnMappeModal({ sakId, sti, mapper, onClose }: GiNyttNavn
       onSubmit={lagre}
       onClose={onClose}
     >
-      <TextField
+      <TekstfeltMedTeller
         label="Mappenavn"
         value={navn}
         onChange={(event) => settNavn(event.target.value)}
         error={valideringsfeil}
-        maxLength={100}
+        maxLength={MAKS_SEGMENTLENGDE}
         autoComplete="off"
       />
     </MappeskjemaModal>

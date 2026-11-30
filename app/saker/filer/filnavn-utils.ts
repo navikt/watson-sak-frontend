@@ -1,10 +1,12 @@
 import { z } from "zod";
 
+export const FILNAVN_MAKS_LENGDE = 200;
+
 export const filnavnSchema = z
   .string()
   .trim()
   .min(1, "Filnavnet kan ikke være tomt")
-  .max(200, "Filnavnet kan ikke være lengre enn 200 tegn")
+  .max(FILNAVN_MAKS_LENGDE, `Filnavnet kan ikke være lengre enn ${FILNAVN_MAKS_LENGDE} tegn`)
   .refine((navn) => navn !== "." && navn !== "..", "Filnavnet er ugyldig")
   .refine((navn) => !/[\\/\p{Cc}]/u.test(navn), "Filnavnet inneholder ugyldige tegn");
 

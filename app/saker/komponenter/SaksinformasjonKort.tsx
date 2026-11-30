@@ -19,6 +19,7 @@ import { useBeforeUnload, useBlocker, useFetcher, useRevalidator } from "react-r
 import { sporHendelse } from "~/analytics/analytics";
 import { useKodeverk } from "~/kodeverk/useKodeverk";
 import { Kort } from "~/komponenter/Kort";
+import { TekstfeltMedTeller } from "~/komponenter/TekstfeltMedTeller";
 import {
   ankerIdForFelt,
   førsteFeilForFelt,
@@ -32,7 +33,10 @@ import { Beløpsfelt } from "~/formaterte-inputfelt/FormaterteInputfelt";
 import { erTekniskFeilSvar, Innsendingsfeil } from "~/feilhåndtering/Innsendingsfeil";
 import { INNSENDINGSFEIL } from "~/feilhåndtering/feilmeldinger";
 import { merkingEtikett } from "~/saker/kategorier";
-import type { KontrollsakResponse } from "~/saker/types.backend";
+import {
+  POLITIETS_SAKSREFERANSE_MAKS_LENGDE,
+  type KontrollsakResponse,
+} from "~/saker/types.backend";
 import { formaterIsoTilNorskDato, getPersonIdent } from "~/saker/visning";
 import {
   formaterOrganisasjonsnummer,
@@ -592,13 +596,13 @@ export function SaksinformasjonKort({
                           </option>
                         ))}
                       </Select>
-                      <TextField
+                      <TekstfeltMedTeller
                         id={ankerIdForFelt("politietsSaksreferanse")}
                         name="politietsSaksreferanse"
                         label="Politiets saksreferanse"
                         description="Skriv inn referansenummeret politiet har gitt saken."
                         size="small"
-                        maxLength={100}
+                        maxLength={POLITIETS_SAKSREFERANSE_MAKS_LENGDE}
                         autoComplete="off"
                         value={lokaleVerdier.anmeldelse.politietsSaksreferanse}
                         error={førsteFeilForFelt(feil, "politietsSaksreferanse")}
