@@ -87,6 +87,95 @@ describe("DokumentEditor", () => {
     expect(screen.getByLabelText("Slett tabell")).toBeDefined();
   });
 
+  it("viser kulepunkter som listepunkter, også inne i tabeller", async () => {
+    renderEditor({
+      startInnhold: [
+        {
+          type: "table",
+          children: [
+            {
+              type: "tr",
+              children: [
+                {
+                  type: "td",
+                  children: [
+                    {
+                      type: "ul",
+                      children: [
+                        { type: "li", children: [{ type: "lic", children: [{ text: "Punkt" }] }] },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    const punkt = await screen.findByText("Punkt");
+    expect(punkt.closest("li")).not.toBeNull();
+    expect(punkt.closest("ul")).not.toBeNull();
+  });
+
+  it("bruker lagrede kolonnebredder og lar saksbehandleren justere dem med tastaturet", async () => {
+    const onEndring = vi.fn();
+    renderEditor({
+      onEndring,
+      startInnhold: [
+        {
+          type: "table",
+          colSizes: [25, 75],
+          children: [
+            {
+              type: "tr",
+              children: [
+                { type: "th", children: [{ type: "p", children: [{ text: "A" }] }] },
+                { type: "th", children: [{ type: "p", children: [{ text: "B" }] }] },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    const skillelinje = await screen.findByRole("separator", {
+      name: "Endre bredde mellom kolonne 1 og 2",
+    });
+    const kolonner = skillelinje.parentElement?.querySelectorAll("col") ?? [];
+    expect(kolonner[0].style.width).toBe("25%");
+    expect(kolonner[1].style.width).toBe("75%");
+
+    fireEvent.keyDown(skillelinje, { key: "ArrowRight" });
+
+    await waitFor(() => expect(kolonner[0].style.width).toBe("30%"));
+    expect(onEndring).toHaveBeenCalled();
+  });
+
+  it("skjuler skillelinjene for kolonnebredde i lesemodus", async () => {
+    renderEditor({
+      redigerbar: false,
+      startInnhold: [
+        {
+          type: "table",
+          children: [
+            {
+              type: "tr",
+              children: [
+                { type: "td", children: [{ type: "p", children: [{ text: "A" }] }] },
+                { type: "td", children: [{ type: "p", children: [{ text: "B" }] }] },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    await screen.findByText("A");
+    expect(screen.queryByRole("separator", { name: /Endre bredde mellom kolonne/ })).toBeNull();
+  });
+
   it("kan sette inn en levende variabel via verktøylinjen", async () => {
     const onEndring = vi.fn();
     renderEditor({ onEndring });
