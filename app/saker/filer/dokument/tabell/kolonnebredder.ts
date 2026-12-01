@@ -20,8 +20,10 @@ export function prosentbredder(colSizes: unknown, antallKolonner: number): numbe
     typeof v === "number" && Number.isFinite(v) && v > 0;
   const gyldige = colSizes.filter(erGyldig);
   if (gyldige.length === 0) return like;
-  const snitt = gyldige.reduce((a, b) => a + b, 0) / gyldige.length;
-  const vekter = colSizes.map((v) => (erGyldig(v) ? v : snitt));
+  // Skaler med største vekt før snitt og sum, ellers kan store, endelige tall flyte over til Infinity.
+  const største = Math.max(...gyldige);
+  const snitt = gyldige.reduce((a, b) => a + b / største, 0) / gyldige.length;
+  const vekter = colSizes.map((v) => (erGyldig(v) ? v / største : snitt));
   const sum = vekter.reduce((a, b) => a + b, 0);
   return vekter.map((v) => (v / sum) * 100);
 }
@@ -36,6 +38,8 @@ export function flyttSkillelinje(bredder: number[], indeks: number, endring: num
   const høyre = bredder[indeks + 1];
   if (venstre === undefined || høyre === undefined) return bredder;
   const par = venstre + høyre;
+  // Uten plass til to minstebredder ville klemmingen gitt feil retning eller negative bredder.
+  if (par < 2 * MINSTE_KOLONNEBREDDE) return bredder;
   const nyVenstre = Math.min(
     Math.max(venstre + endring, MINSTE_KOLONNEBREDDE),
     par - MINSTE_KOLONNEBREDDE,

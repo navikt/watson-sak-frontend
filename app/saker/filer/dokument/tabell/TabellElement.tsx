@@ -53,6 +53,11 @@ export function TabellElement(props: PlateElementProps<TabellElementType>) {
   function håndterPekerOpp(event: PointerEvent<HTMLDivElement>) {
     event.currentTarget.releasePointerCapture(event.pointerId);
     if (utkast) lagre(utkast);
+    avsluttDra();
+  }
+
+  /** Nullstiller et drag uten å lagre, for eksempel når nettleseren sender `pointercancel`. */
+  function avsluttDra() {
     dra.current = null;
     settUtkast(null);
   }
@@ -103,6 +108,8 @@ export function TabellElement(props: PlateElementProps<TabellElementType>) {
             onPointerDown={(event) => håndterPekerNed(indeks, event)}
             onPointerMove={håndterPekerFlytt}
             onPointerUp={håndterPekerOpp}
+            onPointerCancel={avsluttDra}
+            onLostPointerCapture={avsluttDra}
             // Capture-fase: editoren stopper keydown på vei opp, så vanlig onKeyDown når aldri fram.
             onKeyDownCapture={(event) => håndterTastatur(indeks, event)}
           />

@@ -18,6 +18,11 @@ describe("prosentbredder", () => {
     prosentbredder([30, 0, 30], 3).forEach((b) => expect(b).toBeCloseTo(100 / 3));
   });
 
+  it("flyter ikke over med store vekter", () => {
+    expect(prosentbredder([1e308, 1e308], 2)).toEqual([50, 50]);
+    prosentbredder([1e308, 1e308, 0], 3).forEach((b) => expect(b).toBeCloseTo(100 / 3));
+  });
+
   it("deler likt når ingen vekter er gyldige", () => {
     expect(prosentbredder([0, "x"], 2)).toEqual([50, 50]);
   });
@@ -33,6 +38,11 @@ describe("flyttSkillelinje", () => {
       100 - MINSTE_KOLONNEBREDDE,
       MINSTE_KOLONNEBREDDE,
     ]);
+  });
+
+  it("lar bredden stå når nabokolonnene ikke har plass til to minstebredder", () => {
+    const bredder = [3.75, 3.75, 67.5, 25];
+    expect(flyttSkillelinje(bredder, 0, 5)).toBe(bredder);
   });
 
   it("rører ikke andre kolonner", () => {
