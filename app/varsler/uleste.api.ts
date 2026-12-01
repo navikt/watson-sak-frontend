@@ -14,7 +14,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   try {
     return await hentUlesteVarslerFraApi(token);
   } catch (err) {
-    logger.warn("Klarte ikke hente uleste varsler", { feil: String(err) });
+    logger.warn("Klarte ikke hente uleste varsler", {
+      feiltype: err instanceof Error ? err.name : typeof err,
+    });
     return { varsler: [], antallUleste: 0 };
   }
 }

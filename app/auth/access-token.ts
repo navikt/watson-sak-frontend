@@ -1,6 +1,7 @@
 import { getToken, requestOboToken, validateToken } from "@navikt/oasis";
 import { redirect } from "react-router";
 import { env, isDev } from "~/config/env.server";
+import { logger } from "~/logging/logging";
 
 /**
  * Returnerer et OBO-token for å kalle backend-APIene
@@ -27,6 +28,7 @@ async function getOboToken({ request, audience }: GetOboTokenArgs): Promise<stri
 
   const obo = await requestOboToken(token, audience);
   if (!obo.ok) {
+    logger.warn("Tokenveksling mot backend feilet", { hendelse: "obo_feil" });
     throw redirect(`/oauth2/login`);
   }
 
