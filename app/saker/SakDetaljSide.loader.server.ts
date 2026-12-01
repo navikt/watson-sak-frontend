@@ -131,6 +131,13 @@ async function kritisk<T>(
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
+  const innlogget = await kritisk(hentInnloggetBruker({ request }), {
+    request,
+    kontekst: "hente innlogget bruker",
+  });
+  if (innlogget.erLesebruker) {
+    throw data({ avvisningsgrunn: "HOLMES_LESEBRUKER" }, { status: 403 });
+  }
   const sakId = parseSakId(params.sakId);
   const relaterteSakerSide = hentRelaterteSakerSide(request);
   if (!skalBrukeMockdata) {
@@ -147,9 +154,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     }
     const sak = detaljResultat.sak;
 
-    // Innlogget bruker er også kritisk. Resten er seksjoner som feiler hver for seg.
+    // Resten er seksjoner som feiler hver for seg.
     const [
-      innlogget,
       historikkUtfall,
       saksbehandlereUtfall,
       filerUtfall,
@@ -157,7 +163,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       tillatteHandlingerUtfall,
       henleggelsesnotaterUtfall,
     ] = await Promise.all([
-      kritisk(hentInnloggetBruker({ request }), { ...logg, kontekst: "hente innlogget bruker" }),
       hentEllerFeil(() => backendApi.hentHendelser(token, sakId), {
         ...logg,
         kontekst: "hente historikk",
@@ -303,7 +308,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!rawSak) {
     throw data("Sak ikke funnet", { status: 404 });
   }
-  const innlogget = await hentInnloggetBruker({ request });
   const sak = medInnloggetEier(rawSak, innlogget.navIdent, innlogget.name);
   const erEier = sak.saksbehandlere.eier?.navIdent === innlogget.navIdent;
   // Kun syntetisk visning for sakseier: samsvar på kilde, PID, person og saks-ID.
