@@ -114,7 +114,9 @@ export function historikkFeilmelding(feil: unknown): string {
   if (feil instanceof backendApi.BackendFeilException && feil.status < 500) {
     return feil.message;
   }
-  logger.error("Uventet feil ved historikk-handling", { feil });
+  logger.error("Uventet feil ved historikk-handling", {
+    feiltype: feil instanceof Error ? feil.name : typeof feil,
+  });
   return "Kunne ikke lagre historikkinnslaget. Prøv igjen.";
 }
 
@@ -124,7 +126,7 @@ export function koblingsFeilmelding(feil: unknown): string {
   }
   const feiltype = feil instanceof Error ? feil.name : typeof feil;
   const status = feil instanceof backendApi.BackendFeilException ? feil.status : undefined;
-  logger.error("Uventet feil ved endring av sakskobling, feiltype={}, status={}", {
+  logger.error("Uventet feil ved endring av sakskobling", {
     feiltype,
     status,
   });

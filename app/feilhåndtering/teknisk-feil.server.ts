@@ -1,5 +1,8 @@
 import { data } from "react-router";
+import { isSpanContextValid, trace } from "@opentelemetry/api";
 import { logger } from "~/logging/logging";
+
+const loggedeFeil = new WeakMap<object, { span: string; feilId: string }>();
 
 /**
  * En feil saksbehandleren ikke kan gjøre noe med: 5xx fra backend, nettverksfeil
@@ -43,8 +46,21 @@ type Loggkontekst = {
  * meldinger fra backend og URL-er kan inneholde fødselsnummer.
  */
 export function loggTekniskFeil(feil: unknown, { kontekst, sakId, request }: Loggkontekst) {
+  const aktivtSpan = trace.getActiveSpan()?.spanContext();
+  const span =
+    aktivtSpan && isSpanContextValid(aktivtSpan)
+      ? `${aktivtSpan.traceId}:${aktivtSpan.spanId}`
+      : undefined;
+  if (span && feil !== null && typeof feil === "object") {
+    const eksisterende = loggedeFeil.get(feil);
+    if (eksisterende?.span === span) return eksisterende.feilId;
+  }
   const feilId = lagFeilId();
-  logger.error(`Teknisk feil: ${kontekst}`, {
+  // En avvist, delt promise kan kaste samme objekt i flere requests. Ikke dedupliser på tvers av spans.
+  if (span && feil !== null && typeof feil === "object") loggedeFeil.set(feil, { span, feilId });
+  logger.error("Teknisk feil", {
+    hendelse: "teknisk_feil",
+    operasjon: kontekst,
     feilId,
     feiltype: feil instanceof Error ? feil.name : typeof feil,
     status: statusFra(feil),

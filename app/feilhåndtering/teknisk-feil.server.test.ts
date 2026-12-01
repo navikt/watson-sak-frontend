@@ -1,4 +1,5 @@
 import { data } from "react-router";
+import { trace, TraceFlags } from "@opentelemetry/api";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { logger } from "~/logging/logging";
 import { BackendFeilException } from "~/saker/api-core.server";
@@ -36,6 +37,58 @@ describe("erTekniskFeil", () => {
 });
 
 describe("loggTekniskFeil", () => {
+  it("gjenbruker feil-ID og logger samme exception bare en gang", () => {
+    vi.spyOn(trace, "getActiveSpan").mockReturnValue(
+      trace.wrapSpanContext({
+        traceId: "1234567890abcdef1234567890abcdef",
+        spanId: "1234567890abcdef",
+        traceFlags: TraceFlags.SAMPLED,
+      }),
+    );
+    const error = vi.spyOn(logger, "error").mockImplementation(() => {});
+    const feil = new BackendFeilException(500, "privat-response-body");
+
+    const id = loggTekniskFeil(feil, { kontekst: "backend-kall" });
+    expect(loggTekniskFeil(feil, { kontekst: "loader", request })).toBe(id);
+
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(error.mock.calls)).not.toContain("privat-response-body");
+  });
+
+  it("en delt exception gir ny feil-ID i en annen request", () => {
+    const active = vi.spyOn(trace, "getActiveSpan");
+    const error = vi.spyOn(logger, "error").mockImplementation(() => {});
+    const feil = new Error("privat-response-body");
+    active.mockReturnValue(
+      trace.wrapSpanContext({
+        traceId: "1234567890abcdef1234567890abcdef",
+        spanId: "1234567890abcdef",
+        traceFlags: TraceFlags.SAMPLED,
+      }),
+    );
+    const forste = loggTekniskFeil(feil, { kontekst: "backend-kall" });
+    active.mockReturnValue(
+      trace.wrapSpanContext({
+        traceId: "1234567890abcdef1234567890abcdef",
+        spanId: "abcdef1234567890",
+        traceFlags: TraceFlags.SAMPLED,
+      }),
+    );
+
+    expect(loggTekniskFeil(feil, { kontekst: "backend-kall" })).not.toBe(forste);
+    expect(error).toHaveBeenCalledTimes(2);
+  });
+
+  it("uten span logger vi heller to ganger enn aa miste en feil fra en annen request", () => {
+    vi.spyOn(trace, "getActiveSpan").mockReturnValue(undefined);
+    const error = vi.spyOn(logger, "error").mockImplementation(() => {});
+    const feil = new Error("privat-response-body");
+    const forste = loggTekniskFeil(feil, { kontekst: "backend-kall" });
+
+    expect(loggTekniskFeil(feil, { kontekst: "backend-kall" })).not.toBe(forste);
+    expect(error).toHaveBeenCalledTimes(2);
+  });
+
   it("logger feil-ID, status og sti uten melding eller query", () => {
     const error = vi.spyOn(logger, "error").mockImplementation(() => {});
 

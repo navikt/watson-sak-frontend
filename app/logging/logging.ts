@@ -1,3 +1,5 @@
+import { isSpanContextValid, trace } from "@opentelemetry/api";
+
 class Logger {
   info(message: string, data?: Record<string, unknown>) {
     this.logg("info", message, data);
@@ -12,10 +14,17 @@ class Logger {
   }
 
   private logg(level: "info" | "warn" | "error", message: string, data?: Record<string, unknown>) {
+    const span = trace.getActiveSpan()?.spanContext();
     let logglinje: string | Record<string, unknown> = {
+      ...this.serialiserData(data),
       level,
       message,
-      ...this.serialiserData(data),
+      app: "watson-sak",
+      ...(import.meta.env.SSR && {
+        environment: process.env.ENVIRONMENT,
+        version: process.env.APP_VERSION,
+      }),
+      ...(span && isSpanContextValid(span) && { trace_id: span.traceId, span_id: span.spanId }),
     };
     if (process.env.NODE_ENV !== "development") {
       logglinje = JSON.stringify(logglinje);
