@@ -55,7 +55,7 @@ describe("loggTekniskFeil", () => {
     expect(JSON.stringify(error.mock.calls)).not.toContain("privat-response-body");
   });
 
-  it("en delt exception gir ny feil-ID i en annen request", () => {
+  it("en delt exception beholder egen feil-ID i A → B → A", () => {
     const active = vi.spyOn(trace, "getActiveSpan");
     const error = vi.spyOn(logger, "error").mockImplementation(() => {});
     const feil = new Error("privat-response-body");
@@ -76,7 +76,57 @@ describe("loggTekniskFeil", () => {
     );
 
     expect(loggTekniskFeil(feil, { kontekst: "backend-kall" })).not.toBe(forste);
+    active.mockReturnValue(
+      trace.wrapSpanContext({
+        traceId: "1234567890abcdef1234567890abcdef",
+        spanId: "1234567890abcdef",
+        traceFlags: TraceFlags.SAMPLED,
+      }),
+    );
+    expect(loggTekniskFeil(feil, { kontekst: "backend-kall" })).toBe(forste);
     expect(error).toHaveBeenCalledTimes(2);
+  });
+
+  it("feil-ID utloeper etter fem minutter uten aa forlenge levetiden ved oppslag", () => {
+    const tid = vi.spyOn(Date, "now").mockReturnValue(1000);
+    vi.spyOn(trace, "getActiveSpan").mockReturnValue(
+      trace.wrapSpanContext({
+        traceId: "1234567890abcdef1234567890abcdef",
+        spanId: "1234567890abcdef",
+        traceFlags: TraceFlags.SAMPLED,
+      }),
+    );
+    const error = vi.spyOn(logger, "error").mockImplementation(() => {});
+    const feil = new Error("privat-response-body");
+    const forste = loggTekniskFeil(feil, { kontekst: "backend-kall" });
+
+    tid.mockReturnValue(1000 + 4 * 60 * 1000);
+    expect(loggTekniskFeil(feil, { kontekst: "backend-kall" })).toBe(forste);
+    tid.mockReturnValue(1000 + 5 * 60 * 1000);
+    expect(loggTekniskFeil(feil, { kontekst: "backend-kall" })).not.toBe(forste);
+    expect(error).toHaveBeenCalledTimes(2);
+  });
+
+  it("en langlivet exception beholder maksimalt 64 spans", () => {
+    const active = vi.spyOn(trace, "getActiveSpan");
+    const error = vi.spyOn(logger, "error").mockImplementation(() => {});
+    const feil = new Error("privat-response-body");
+    const span = (n: number) =>
+      trace.wrapSpanContext({
+        traceId: "1234567890abcdef1234567890abcdef",
+        spanId: n.toString(16).padStart(16, "0"),
+        traceFlags: TraceFlags.SAMPLED,
+      });
+    active.mockReturnValue(span(1));
+    const forste = loggTekniskFeil(feil, { kontekst: "backend-kall" });
+    for (let n = 2; n <= 65; n++) {
+      active.mockReturnValue(span(n));
+      loggTekniskFeil(feil, { kontekst: "backend-kall" });
+    }
+    active.mockReturnValue(span(1));
+
+    expect(loggTekniskFeil(feil, { kontekst: "backend-kall" })).not.toBe(forste);
+    expect(error).toHaveBeenCalledTimes(66);
   });
 
   it("uten span logger vi heller to ganger enn aa miste en feil fra en annen request", () => {
