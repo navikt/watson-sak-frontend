@@ -2,7 +2,7 @@ export type Migreringskilde = "UTREDNING" | "SV" | "NKA_DAGPENGER" | "NKA_AAP";
 
 export type Migreringsstatus = "IKKE_PABEGYNT" | "UNDER_MIGRERING" | "FULLSTENDIG";
 
-export type MigreringFullfortType = "FLYTTET" | "ALLEREDE_FLYTTET";
+type MigreringFullfortType = "FLYTTET" | "ALLEREDE_FLYTTET";
 
 export const MIGRERINGSSTATUSER: readonly Migreringsstatus[] = [
   "IKKE_PABEGYNT",
@@ -129,7 +129,10 @@ export interface MigreringFilter {
   ansvarlig: string | null;
 }
 
-export const INGEN_MOTTAKERE: MigreringMottakere = { enheter: [], mottakere: [] };
+export const INGEN_MOTTAKERE: MigreringMottakere = {
+  enheter: [],
+  mottakere: [],
+};
 
 export interface MigreringLister {
   /** Egne kandidater. For ledere også ansattes, med personident når ansvaret er bekreftet. */

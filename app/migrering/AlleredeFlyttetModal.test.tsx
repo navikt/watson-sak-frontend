@@ -50,10 +50,7 @@ function modal() {
   return <AlleredeFlyttetModal kandidat={kandidat} onLukk={vi.fn()} />;
 }
 
-async function oppdaterSvar(
-  rerender: (ui: ReactNode) => void,
-  data: unknown,
-) {
+async function oppdaterSvar(rerender: (ui: ReactNode) => void, data: unknown) {
   await act(async () => {
     fetcherMock.state = "idle";
     fetcherMock.data = data;
@@ -99,9 +96,7 @@ describe("AlleredeFlyttetModal", () => {
       status: 404,
     });
 
-    expect(
-      screen.getByText("Fant ikke saken. Kontroller saks-ID og prøv igjen."),
-    ).not.toBeNull();
+    expect(screen.getByText("Fant ikke saken. Kontroller saks-ID og prøv igjen.")).not.toBeNull();
     expect(screen.getByRole("heading", { name: "Marker som allerede flyttet" })).not.toBeNull();
   });
 
@@ -152,9 +147,7 @@ describe("AlleredeFlyttetModal", () => {
     await oppdaterSvar(view.rerender, { ok: true, intent: "lagre-allerede-flyttet" });
 
     expect(
-      screen.getByText(
-        "PID til 100245 fra Access. Saken er merket som «Allerede flyttet».",
-      ),
+      screen.getByText("PID til 100245 fra Access. Saken er merket som «Allerede flyttet»."),
     ).not.toBeNull();
   });
 });

@@ -179,8 +179,7 @@ export function httpMigreringKilde(request: Request): MigreringKilde {
       kandidatId: string,
       sakId: string,
     ): Promise<
-      | { ok: true; data: AlleredeFlyttetForhandsvisning }
-      | { ok: false; status: 404 | 409 | "feil" }
+      { ok: true; data: AlleredeFlyttetForhandsvisning } | { ok: false; status: 404 | 409 | "feil" }
     > {
       if (!migreringErÅpen(env.ENVIRONMENT)) {
         return { ok: false, status: 404 };

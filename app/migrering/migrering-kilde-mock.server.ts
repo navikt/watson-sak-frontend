@@ -56,10 +56,7 @@ function medAlleredeFlyttetStatus(
     : kandidat;
 }
 
-function mockKandidater(
-  request: Request,
-  bruker: Awaited<ReturnType<typeof hentInnloggetBruker>>,
-) {
+function mockKandidater(request: Request, bruker: Awaited<ReturnType<typeof hentInnloggetBruker>>) {
   const alleredeFlyttet = hentMockState(request).migreringTildelinger;
   return [
     ...hentMockMigreringKandidater(bruker.navIdent),
@@ -158,11 +155,12 @@ export function mockMigreringKilde(request: Request): MigreringKilde {
       const alle = bruker.erLeder
         ? egneFørst(
             bruker.navIdent,
-              [...egne, ...hentMockAnsattKandidater(tildelinger, ansatteValg).map((k) =>
+            [
+              ...egne,
+              ...hentMockAnsattKandidater(tildelinger, ansatteValg).map((k) =>
                 medAlleredeFlyttetStatus(k, tildelinger),
-              )].filter((k) =>
-              ansatteValg.some((a) => a.navIdent === k.ansvar.navIdent),
-            ),
+              ),
+            ].filter((k) => ansatteValg.some((a) => a.navIdent === k.ansvar.navIdent)),
           )
         : egne;
       const liste = medFilter(

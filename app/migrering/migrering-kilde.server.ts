@@ -2,17 +2,13 @@ import { skalBrukeMockdata } from "~/config/env.server";
 import type { hentInnloggetBruker } from "~/auth/innlogget-bruker.server";
 import { httpMigreringKilde } from "./migrering-kilde-http.server";
 import { mockMigreringKilde } from "./migrering-kilde-mock.server";
-import type {
-  AlleredeFlyttetForhandsvisning,
-  MigreringFilter,
-  MigreringLister,
-} from "./types";
+import type { AlleredeFlyttetForhandsvisning, MigreringFilter, MigreringLister } from "./types";
 
 type MigreringBruker = Awaited<ReturnType<typeof hentInnloggetBruker>>;
 
 export type TildelingsSvar = { ok: true } | { ok: false; feil: string };
 
-export type AlleredeFlyttetFeilstatus = 404 | 409 | "feil";
+type AlleredeFlyttetFeilstatus = 404 | 409 | "feil";
 export type ForhandsvisAlleredeFlyttetSvar =
   | { ok: true; data: AlleredeFlyttetForhandsvisning }
   | { ok: false; status: AlleredeFlyttetFeilstatus };

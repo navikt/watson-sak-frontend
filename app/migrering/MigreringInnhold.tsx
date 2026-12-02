@@ -143,7 +143,9 @@ function Kandidatliste({
   mottakerValg: MigreringMottakere;
 }) {
   const [endrer, setEndrer] = useState<MigreringKandidat | null>(null);
-  const [markerAlleredeFlyttet, setMarkerAlleredeFlyttet] = useState<MigreringKandidat | null>(null);
+  const [markerAlleredeFlyttet, setMarkerAlleredeFlyttet] = useState<MigreringKandidat | null>(
+    null,
+  );
 
   return (
     <>
@@ -192,9 +194,7 @@ function Kandidatliste({
                       <StatusTag kandidat={k} />
                     </Table.DataCell>
                     {erLeder && (
-                      <Table.DataCell>
-                        {k.ansvarligNavn ?? k.ansvar.navIdent ?? "–"}
-                      </Table.DataCell>
+                      <Table.DataCell>{k.ansvarligNavn ?? k.ansvar.navIdent ?? "–"}</Table.DataCell>
                     )}
                     <Table.DataCell>
                       {hentMigreringsstatus(k) === "IKKE_PABEGYNT" && (
@@ -210,7 +210,9 @@ function Kandidatliste({
                             Allerede flyttet
                           </Button>
                           {erLeder &&
-                            mottakerValg.mottakere.some((a) => a.navIdent !== k.ansvar.navIdent) && (
+                            mottakerValg.mottakere.some(
+                              (a) => a.navIdent !== k.ansvar.navIdent,
+                            ) && (
                               <Button
                                 type="button"
                                 data-rad-handling

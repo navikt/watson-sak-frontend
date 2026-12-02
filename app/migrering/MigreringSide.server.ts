@@ -11,12 +11,7 @@ import type { AlleredeFlyttetForhandsvisning } from "./types";
 import { MIGRERINGSSTATUSER, type MigreringFilter, type MigreringLister } from "./types";
 import { parseKandidatId, parseSakId } from "./allerede-flyttet-validering.server";
 
-export type {
-  AlleredeFlyttetForhandsvisning,
-  ForhandsvisAlleredeFlyttetSvar,
-  MarkerAlleredeFlyttetSvar,
-  TildelingsSvar,
-};
+export type { TildelingsSvar };
 
 export type AlleredeFlyttetActionSvar =
   | {
@@ -120,7 +115,10 @@ export async function action({
       return { ...svar, intent };
     } catch (feil) {
       return tekniskFeilSvar(feil, {
-        kontekst: intent === "finn-allerede-flyttet" ? "finne eksisterende migreringssak" : "markere migreringssak som allerede flyttet",
+        kontekst:
+          intent === "finn-allerede-flyttet"
+            ? "finne eksisterende migreringssak"
+            : "markere migreringssak som allerede flyttet",
         request,
       });
     }
@@ -139,8 +137,15 @@ export async function action({
     throw data("Ugyldig tildeling", { status: 400 });
   }
   try {
-    return await velgMigreringKilde(request).tildel({ bruker, kandidatId, navIdent });
+    return await velgMigreringKilde(request).tildel({
+      bruker,
+      kandidatId,
+      navIdent,
+    });
   } catch (feil) {
-    return tekniskFeilSvar(feil, { kontekst: "tildele migreringssak", request });
+    return tekniskFeilSvar(feil, {
+      kontekst: "tildele migreringssak",
+      request,
+    });
   }
 }

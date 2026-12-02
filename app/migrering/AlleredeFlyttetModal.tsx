@@ -19,9 +19,7 @@ type Intent = "finn-allerede-flyttet" | "lagre-allerede-flyttet";
 type TekniskFeil = { ok: false; feil: string; teknisk: true };
 type FetcherSvar = AlleredeFlyttetActionSvar | TekniskFeil;
 
-type ModalFeil =
-  | { type: "felt"; tekst: string }
-  | { type: "alert"; tekst: string };
+type ModalFeil = { type: "felt"; tekst: string } | { type: "alert"; tekst: string };
 
 function formaterDato(iso: string): string {
   const treff = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -45,7 +43,9 @@ export function AlleredeFlyttetModal({
   const { revalidate } = useRevalidator();
   const [sakId, setSakId] = useState("");
   const [visning, setVisning] = useState<"finn" | "kontroller" | "suksess">("finn");
-  const [forhandsvisning, setForhandsvisning] = useState<AlleredeFlyttetForhandsvisning | null>(null);
+  const [forhandsvisning, setForhandsvisning] = useState<AlleredeFlyttetForhandsvisning | null>(
+    null,
+  );
   const [feil, setFeil] = useState<ModalFeil | null>(null);
   const [aktivIntent, setAktivIntent] = useState<Intent | null>(null);
   const dataVedInnsending = useRef<FetcherSvar | undefined>(undefined);
@@ -53,17 +53,12 @@ export function AlleredeFlyttetModal({
 
   useEffect(() => {
     const svar = fetcher.data;
-    if (
-      !aktivIntent ||
-      fetcher.state !== "idle" ||
-      !svar ||
-      svar === dataVedInnsending.current
-    ) {
+    if (!aktivIntent || fetcher.state !== "idle" || !svar || svar === dataVedInnsending.current) {
       return;
     }
     dataVedInnsending.current = svar;
 
-    if ("teknisk" in svar && svar.teknisk) {
+    if (!("intent" in svar)) {
       setFeil({ type: "alert", tekst: svar.feil });
       setAktivIntent(null);
       return;
@@ -125,12 +120,7 @@ export function AlleredeFlyttetModal({
   const alertfeil = feil?.type === "alert" ? feil.tekst : undefined;
 
   return (
-    <Modal
-      open
-      onClose={onLukk}
-      header={{ heading, closeButton: !sender }}
-      width="small"
-    >
+    <Modal open onClose={onLukk} header={{ heading, closeButton: !sender }} width="small">
       <form onSubmit={sendInn}>
         <Modal.Body>
           <VStack gap="space-16">
@@ -197,7 +187,9 @@ export function AlleredeFlyttetModal({
                       </Table.Row>
                       <Table.Row>
                         <Table.HeaderCell scope="row">PID</Table.HeaderCell>
-                        <Table.DataCell>{forhandsvisning.legacyPid ?? "Ikke registrert"}</Table.DataCell>
+                        <Table.DataCell>
+                          {forhandsvisning.legacyPid ?? "Ikke registrert"}
+                        </Table.DataCell>
                         <Table.DataCell>{forhandsvisning.nyLegacyPid}</Table.DataCell>
                       </Table.Row>
                     </Table.Body>
