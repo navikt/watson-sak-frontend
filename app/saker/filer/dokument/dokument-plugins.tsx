@@ -8,7 +8,7 @@ import {
   StrikethroughPlugin,
   UnderlinePlugin,
 } from "@platejs/basic-nodes/react";
-import { BulletedListPlugin, NumberedListPlugin } from "@platejs/list-classic/react";
+import { ListPlugin } from "@platejs/list-classic/react";
 import { IndentPlugin } from "@platejs/indent/react";
 import { DocxPlugin } from "@platejs/docx";
 import { JuicePlugin } from "@platejs/juice";
@@ -25,6 +25,7 @@ import type { PlateElementProps } from "platejs/react";
 import type { TElement } from "platejs";
 import { NodeIdPlugin } from "platejs";
 import { BildeElement } from "./BildeElement";
+import { TabellElement } from "./tabell/TabellElement";
 import { KommentarMarkeringLeaf, KommentarMarkeringPlugin } from "./kommentarer/KommentarMarkering";
 import { VariabelElement } from "./variabler/VariabelElement";
 import { VariabelPlugin } from "./variabler/VariabelPlugin";
@@ -95,18 +96,15 @@ export const PLUGINS = [
   H2Plugin.withComponent(JustertOverskrift2),
   H3Plugin.withComponent(JustertOverskrift3),
   BlockquotePlugin.withComponent(JustertSitat),
-  BulletedListPlugin,
-  NumberedListPlugin,
+  // ListPlugin registrerer også listepunktene (li/lic). Med bare BulletedListPlugin og
+  // NumberedListPlugin ble listepunktene rendret som <div>, og kulepunktene forsvant.
+  ListPlugin,
   // Håndterer lim inn fra Word: DocxPlugin konverterer DOCX-utklipp til Plate-format,
   // JuicePlugin inliner CSS-stiler i utklippet så formateringen bevares ved konverteringen.
   DocxPlugin,
   JuicePlugin,
   TrailingBlockPlugin.configure({ options: { type: "p" } }),
-  TablePlugin.withComponent(({ children, ...props }: PlateElementProps) => (
-    <PlateElement as="table" {...props}>
-      <tbody>{children}</tbody>
-    </PlateElement>
-  )),
+  TablePlugin.withComponent(TabellElement),
   TableRowPlugin.withComponent(({ children, ...props }: PlateElementProps) => (
     <PlateElement as="tr" {...props}>
       {children}

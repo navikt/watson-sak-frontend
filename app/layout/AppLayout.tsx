@@ -39,7 +39,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   } catch (err) {
     if (erUtloggetFeil(err)) throw err;
     logger.warn("Klarte ikke hente varsler, faller tilbake til tom liste", {
-      feil: String(err),
+      feiltype: err instanceof Error ? err.name : typeof err,
     });
     return { varsler: [], antallUleste: 0 };
   }

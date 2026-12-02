@@ -82,8 +82,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         .then((liste) => ({ liste, feilet: false }))
         .catch((feil: unknown): { liste: Kommentarliste | null; feilet: true } => {
           if (erUtloggetFeil(feil)) throw feil;
-          logger.warn(`Kunne ikke hente kommentarer for dokument ${docId}`, {
-            feil: String(feil),
+          logger.warn("Kunne ikke hente kommentarer for dokument", {
+            docId,
+            feiltype: feil instanceof Error ? feil.name : typeof feil,
           });
           return { liste: null, feilet: true };
         }),

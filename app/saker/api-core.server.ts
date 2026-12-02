@@ -3,6 +3,7 @@ import { z } from "zod";
 import { kastHvisUtlogget } from "~/auth/session-utløpt.server";
 import { BACKEND_API_URL, env } from "~/config/env.server";
 import { logger } from "~/logging/logging";
+import { loggTekniskFeil } from "~/feilhåndtering/teknisk-feil.server";
 import type {
   DokumentHistorikkSide,
   DokumentInnhold,
@@ -104,9 +105,8 @@ export class BackendFeilException extends Error {
 
 /**
  * @param forventedeStatuser Statuskoder som representerer en kjent, håndtert
- * tilstand for dette kallet (f.eks. 403 ved manglende fil-tilgang) i stedet
- * for en uventet feil. Disse logges med `logger.warn` fremfor `logger.error`
- * for å unngå unødvendig feilstøy i logger ved normal bruk.
+ * tilstand for dette kallet (f.eks. 403 ved manglende fil-tilgang).
+ * Forventede utfall og 4xx logges som INFO. Tekniske feil får en gjenbrukbar feil-ID.
  */
 export async function håndterFeil(
   respons: Response,
@@ -115,18 +115,13 @@ export async function håndterFeil(
 ): Promise<never> {
   kastHvisUtlogget(respons);
   const detalj = await hentProblemDetail(respons);
-  // Backendens `detail` kan inneholde persondata. Den kan vises til brukeren der det er ment
-  // (f.eks. ved 409), men logges bare ved lokal utvikling.
-  const melding =
-    process.env.NODE_ENV === "development" && detalj
-      ? `${beskrivelse} — status ${respons.status}: ${detalj}`
-      : `${beskrivelse} — status ${respons.status}`;
-  if (opts?.forventedeStatuser?.includes(respons.status)) {
-    logger.warn(melding);
+  const feil = new BackendFeilException(respons.status, detalj ?? beskrivelse);
+  if (respons.status < 500 || opts?.forventedeStatuser?.includes(respons.status)) {
+    logger.info("Backend-kall avvist", { operasjon: beskrivelse, status: respons.status });
   } else {
-    logger.error(melding);
+    loggTekniskFeil(feil, { kontekst: beskrivelse });
   }
-  throw new BackendFeilException(respons.status, detalj ?? beskrivelse);
+  throw feil;
 }
 
 export const dokumentReferanseSchema = z.object({ id: z.string(), tittel: z.string() });
