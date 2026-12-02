@@ -8,7 +8,7 @@ import {
   loggTekniskFeil,
 } from "~/feilhåndtering/teknisk-feil.server";
 import { logger } from "~/logging/logging";
-import { hentMockMigreringKandidater } from "~/migrering/mock-data.server";
+import { hentMockKandidaterMedStatus } from "~/migrering/migrering-kilde-mock.server";
 import { hentMigreringskandidat } from "~/migrering/api.server";
 import * as backendApi from "~/saker/api.server";
 import { hentAlleSaker, medInnloggetEier } from "~/saker/mock-alle-saker.server";
@@ -314,7 +314,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // En opprettet sak betyr aldri i seg selv at migreringen er fullstendig.
   const migreringsstatus =
     erEier && sak.legacyPid && sak.legacyKilde
-      ? (hentMockMigreringKandidater(innlogget.navIdent).find(
+      ? (hentMockKandidaterMedStatus(request, innlogget).find(
           (k) =>
             k.legacyKilde === sak.legacyKilde &&
             k.legacyPid === sak.legacyPid &&
