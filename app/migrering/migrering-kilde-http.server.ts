@@ -63,6 +63,7 @@ async function kallAlleredeFlyttet(
 
 function feilstatus(response: Response, operasjon: string): 404 | 409 | "feil" {
   kastHvisUtlogget(response);
+  if (response.status >= 500) throw response;
   logger.error(`Kunne ikke ${operasjon} som allerede flyttet`, { status: response.status });
   return response.status === 404 || response.status === 409 ? response.status : "feil";
 }

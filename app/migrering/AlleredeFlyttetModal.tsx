@@ -11,12 +11,20 @@ import {
 } from "@navikt/ds-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useFetcher, useRevalidator } from "react-router";
+import { Innsendingsfeil, erTekniskFeilSvar } from "~/feilhåndtering/Innsendingsfeil";
+import { INNSENDINGSFEIL } from "~/feilhåndtering/feilmeldinger";
 import { formaterFødselsnummer } from "~/utils/string-utils";
 import type { AlleredeFlyttetActionSvar } from "./MigreringSide.server";
 import type { AlleredeFlyttetForhandsvisning, MigreringKandidat } from "./types";
 
 type Intent = "finn-allerede-flyttet" | "lagre-allerede-flyttet";
-type TekniskFeil = { ok: false; feil: string; teknisk: true };
+type TekniskFeil = {
+  ok: false;
+  feil: string;
+  feilId: string;
+  teknisk: true;
+  usikker: boolean;
+};
 type FetcherSvar = AlleredeFlyttetActionSvar | TekniskFeil;
 
 type ModalFeil = { type: "felt"; tekst: string } | { type: "alert"; tekst: string };
@@ -47,9 +55,24 @@ export function AlleredeFlyttetModal({
     null,
   );
   const [feil, setFeil] = useState<ModalFeil | null>(null);
+  const [tekniskFeil, setTekniskFeil] = useState<TekniskFeil | null>(null);
   const [aktivIntent, setAktivIntent] = useState<Intent | null>(null);
   const dataVedInnsending = useRef<FetcherSvar | undefined>(undefined);
+  const modalRef = useRef<HTMLDialogElement>(null);
   const sender = fetcher.state !== "idle";
+
+  useEffect(() => {
+    const dialog = modalRef.current;
+    if (!dialog) return;
+    const overskriftId = dialog.getAttribute("aria-labelledby");
+    const overskrift = overskriftId ? document.getElementById(overskriftId) : null;
+    if (overskrift) {
+      overskrift.tabIndex = -1;
+      overskrift.focus();
+    } else {
+      dialog.focus();
+    }
+  }, [visning]);
 
   useEffect(() => {
     const svar = fetcher.data;
@@ -58,14 +81,16 @@ export function AlleredeFlyttetModal({
     }
     dataVedInnsending.current = svar;
 
-    if (!("intent" in svar)) {
-      setFeil({ type: "alert", tekst: svar.feil });
+    if (erTekniskFeilSvar(svar)) {
+      setTekniskFeil(svar as TekniskFeil);
+      setFeil(null);
       setAktivIntent(null);
       return;
     }
     if (svar.intent !== aktivIntent) return;
 
     setAktivIntent(null);
+    setTekniskFeil(null);
     if (!svar.ok) {
       if (svar.status === 404 || svar.status === 409) {
         const tekst = feilmeldingForStatus(svar.status);
@@ -105,6 +130,7 @@ export function AlleredeFlyttetModal({
     formData.set("kandidatId", kandidat.kandidatId);
     formData.set("sakId", sakId);
     setFeil(null);
+    setTekniskFeil(null);
     setAktivIntent(intent);
     dataVedInnsending.current = fetcher.data;
     fetcher.submit(formData, { method: "post" });
@@ -120,10 +146,17 @@ export function AlleredeFlyttetModal({
   const alertfeil = feil?.type === "alert" ? feil.tekst : undefined;
 
   return (
-    <Modal open onClose={onLukk} header={{ heading, closeButton: !sender }} width="small">
+    <Modal
+      ref={modalRef}
+      open
+      onClose={onLukk}
+      header={{ heading, closeButton: !sender }}
+      width="small"
+    >
       <form onSubmit={sendInn}>
         <Modal.Body>
           <VStack gap="space-16">
+            <Innsendingsfeil svar={tekniskFeil} tekster={INNSENDINGSFEIL.lagreResultat} />
             {visning === "finn" && (
               <>
                 <BodyShort size="small" textColor="subtle">
@@ -140,6 +173,7 @@ export function AlleredeFlyttetModal({
                   onChange={(event) => {
                     setSakId(event.target.value);
                     setFeil(null);
+                    setTekniskFeil(null);
                   }}
                   inputMode="numeric"
                   description="Du finner saks-ID øverst på saken i Watson Sak."

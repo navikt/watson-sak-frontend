@@ -14,8 +14,9 @@ export function parseKandidatId(formData: FormData): string | null {
   return verdi && KANDIDAT_ID.test(verdi) ? verdi : null;
 }
 
-/** Positivt heltall uten ledende null, innenfor Long i backend. Ellers `null`. */
+/** Positivt heltall uten ledende null som JavaScript kan representere nøyaktig. Ellers `null`. */
 export function parseSakId(formData: FormData): string | null {
   const verdi = tekst(formData, "sakId");
-  return verdi && SAK_ID.test(verdi) ? verdi : null;
+  // Utenfor Number.isSafeInteger kan Number(sakId) runde av til en annen sak enn den brukeren kontrollerte.
+  return verdi && SAK_ID.test(verdi) && Number.isSafeInteger(Number(verdi)) ? verdi : null;
 }

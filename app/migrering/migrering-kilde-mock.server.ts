@@ -31,10 +31,15 @@ import {
 function merkAlleredeOverforte(
   request: Request,
   kandidater: MigreringKandidat[],
+  alleredeFlyttet: ReadonlyMap<string, string>,
 ): MigreringKandidat[] {
   const saker = hentAlleSaker(request);
 
   return kandidater.map((k) => {
+    const kobletSakId = alleredeFlyttet.get(`${ALLEREDE_FLYTTET_NØKKEL}${k.kandidatId}`);
+    if (kobletSakId) {
+      return { ...k, alleredeMigrertTilKontrollsakId: Number(kobletSakId) };
+    }
     const treff = saker.find(
       (sak) => sak.legacyKilde === k.legacyKilde && sak.legacyPid === k.legacyPid,
     );
@@ -124,6 +129,7 @@ export function mockMigreringKilde(request: Request): MigreringKilde {
       const kandidater = merkAlleredeOverforte(
         request,
         hentMockMigreringKandidater(bruker.navIdent),
+        tildelinger,
       ).map((k) => medAlleredeFlyttetStatus(k, tildelinger));
       const ansatteValg: MigreringAnsatt[] = bruker.erLeder
         ? [
@@ -233,10 +239,19 @@ export function mockMigreringKilde(request: Request): MigreringKilde {
         return { ok: false, status: 409 };
       }
 
-      hentMockState(request).migreringTildelinger.set(
-        `${ALLEREDE_FLYTTET_NØKKEL}${kandidatId}`,
-        sakId,
+      const state = hentMockState(request);
+      state.migreringTildelinger.set(`${ALLEREDE_FLYTTET_NØKKEL}${kandidatId}`, sakId);
+      const sak = [...state.kontrollsaker, ...state.mineKontrollsaker].find(
+        (kontrollsak) => kontrollsak.id === Number(sakId),
       );
+      if (sak) {
+        const forhandsvisning = lagMockAlleredeFlyttetForhandsvisning(kandidatId);
+        sak.legacyKilde = kandidat.legacyKilde;
+        sak.legacyPid = kandidat.legacyPid;
+        if (forhandsvisning?.nyOpprettet) {
+          sak.opprettet = `${forhandsvisning.nyOpprettet}T12:00:00Z`;
+        }
+      }
       return { ok: true };
     },
   };

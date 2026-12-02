@@ -109,7 +109,11 @@ describe("AlleredeFlyttetModal", () => {
       data: forhandsvisning,
     });
 
-    expect(screen.getByRole("heading", { name: "Kontroller før du oppdaterer" })).not.toBeNull();
+    const kontrolloverskrift = screen.getByRole("heading", {
+      name: "Kontroller før du oppdaterer",
+    });
+    expect(kontrolloverskrift).not.toBeNull();
+    expect(document.activeElement).toBe(kontrolloverskrift);
     expect(screen.getByRole("heading", { name: "Sak 100482 · Ada Eksempel" })).not.toBeNull();
     expect(screen.getByText("Fødsels- eller d-nummer: 123456 78901")).not.toBeNull();
     expect(screen.getByText("04.03.2025")).not.toBeNull();
@@ -122,7 +126,9 @@ describe("AlleredeFlyttetModal", () => {
     expect(fetcherMock.submit.mock.calls[1][0].get("intent")).toBe("lagre-allerede-flyttet");
     await oppdaterSvar(view.rerender, { ok: true, intent: "lagre-allerede-flyttet" });
 
-    expect(screen.getByRole("heading", { name: "Saken er oppdatert" })).not.toBeNull();
+    const kvitteringsoverskrift = screen.getByRole("heading", { name: "Saken er oppdatert" });
+    expect(kvitteringsoverskrift).not.toBeNull();
+    expect(document.activeElement).toBe(kvitteringsoverskrift);
     expect(
       screen.getByText(
         "«Opprettet» er satt til 15.01.2023 og PID er satt til 100245 fra Access. Saken er merket som «Allerede flyttet».",
@@ -130,6 +136,31 @@ describe("AlleredeFlyttetModal", () => {
     ).not.toBeNull();
     expect(revalidateMock).toHaveBeenCalledOnce();
     expect(screen.getByRole("button", { name: "Tilbake til sakslista" })).not.toBeNull();
+  });
+
+  it("viser teknisk usikkert utfall med feil-ID etter lagring", async () => {
+    const view = render(modal());
+    await finnSak(view);
+    await oppdaterSvar(view.rerender, {
+      ok: true,
+      intent: "finn-allerede-flyttet",
+      data: forhandsvisning,
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Oppdater og marker som flyttet" }));
+    });
+
+    await oppdaterSvar(view.rerender, {
+      ok: false,
+      feil: "Det oppstod en teknisk feil.",
+      feilId: "feil-502",
+      teknisk: true,
+      usikker: true,
+    });
+
+    expect(screen.getByText("Vi vet ikke om resultatet ble lagret")).not.toBeNull();
+    expect(screen.getByText("feil-502")).not.toBeNull();
+    expect(screen.getByRole("heading", { name: "Kontroller før du oppdaterer" })).not.toBeNull();
   });
 
   it("utelater dato fra kvitteringen når Access-datoen beholdes", async () => {
