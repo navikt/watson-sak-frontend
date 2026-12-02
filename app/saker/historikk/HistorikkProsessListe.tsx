@@ -66,7 +66,7 @@ export function HistorikkProsessListe({
             title={
               gruppe.length > 1 ? "Filer lastet opp" : hendelseTittel(hendelse, forrigeHendelse)
             }
-            timestamp={formaterTidspunkt(hendelse.tidspunkt)}
+            timestamp={hendelse.tidspunkt ? formaterTidspunkt(hendelse.tidspunkt) : undefined}
             status="completed"
             bullet={<HendelseBullet hendelse={hendelse} />}
           >

@@ -95,6 +95,49 @@ export function grupperHistorikkHendelser(hendelser: SakHendelse[]): SakHendelse
   return grupper;
 }
 
+/**
+ * Automatisk migrerte Access-saker (f.eks. Vest) har kun én `SAK_OPPRETTET`-hendelse
+ * med `opprettetAvNavn === "ACCESS_MIGRERING"` og Access-opprettelsesdato som tidspunkt.
+ * For at historikken skal være lik saker fra migreringsveilederen, legges det inn et
+ * «Opprettet i Watson»-innslag (`MIGRERING_PABEGYNT`) med «Utført av: Automatisk opprettet»
+ * rett før «Sak opprettet», og utførende fjernes fra «Sak opprettet».
+ */
+export function utvidAutomatiskMigrertOpprettelse(hendelser: SakHendelse[]): SakHendelse[] {
+  const harMigreringPåbegynt = hendelser.some(
+    (hendelse) => hendelse.hendelsesType === "MIGRERING_PABEGYNT",
+  );
+  const harAutomatiskMigrertOpprettelse = hendelser.some(
+    (hendelse) =>
+      hendelse.hendelsesType === "SAK_OPPRETTET" && hendelse.opprettetAvNavn === "ACCESS_MIGRERING",
+  );
+  if (harMigreringPåbegynt || !harAutomatiskMigrertOpprettelse) return hendelser;
+
+  return hendelser.flatMap((hendelse) => {
+    if (
+      hendelse.hendelsesType !== "SAK_OPPRETTET" ||
+      hendelse.opprettetAvNavn !== "ACCESS_MIGRERING"
+    ) {
+      return [hendelse];
+    }
+
+    const opprettetIWatson: SakHendelse = {
+      ...hendelse,
+      hendelseId: `${hendelse.hendelseId}-migrert`,
+      hendelsesType: "MIGRERING_PABEGYNT",
+      tidspunkt: "",
+      opprettetAvNavn: "Automatisk opprettet",
+      steg: null,
+      status: null,
+    };
+    const sakOpprettetIAccess: SakHendelse = {
+      ...hendelse,
+      opprettetAvNavn: null,
+    };
+
+    return [opprettetIWatson, sakOpprettetIAccess];
+  });
+}
+
 export function erMigreringssakMedTilbakedatertOpprettelse(hendelser: SakHendelse[]): boolean {
   const opprettelseshendelse = hendelser.find(
     (hendelse) => hendelse.hendelsesType === "SAK_OPPRETTET",

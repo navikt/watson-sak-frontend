@@ -12,6 +12,7 @@ import {
   erMigreringssakMedTilbakedatertOpprettelse,
   grupperHistorikkHendelser,
   lagForrigeHendelseKart,
+  utvidAutomatiskMigrertOpprettelse,
 } from "./historikk-utils";
 import { LeggTilHistorikkModal } from "./LeggTilHistorikkModal";
 import { RedigerHistorikkModal } from "./RedigerHistorikkModal";
@@ -38,7 +39,10 @@ export function SakHistorikk({
   const { erÅpen: redigerÅpen, onÅpne: onÅpneRediger, onLukk: onLukkRediger } = useDisclosure();
   const [valgtHendelse, setValgtHendelse] = useState<SakHendelse | null>(null);
   const fetcher = useFetcher();
-  const historikkHendelser = hendelser;
+  const historikkHendelser = useMemo(
+    () => utvidAutomatiskMigrertOpprettelse(hendelser),
+    [hendelser],
+  );
   const historikkGrupper = useMemo(
     () => grupperHistorikkHendelser(historikkHendelser),
     [historikkHendelser],

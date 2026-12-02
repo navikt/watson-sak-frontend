@@ -111,6 +111,28 @@ describe("SakHistorikk", () => {
     expect(screen.queryByText("Utført av: Ola Nordmann")).toBeNull();
   });
 
+  it("viser både «Opprettet i Watson» med «Automatisk opprettet» og «Sak opprettet» uten aktør for ACCESS_MIGRERING", async () => {
+    await renderMedRouter(
+      <SakHistorikk
+        redigerbar={true}
+        sakId={1}
+        hendelser={[
+          lagBackendHendelse({
+            hendelsesType: "SAK_OPPRETTET",
+            tidspunkt: "2020-03-31T10:15:00Z",
+            opprettetAvNavn: "ACCESS_MIGRERING",
+          }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("Opprettet i Watson")).toBeDefined();
+    expect(screen.getByText("Utført av: Automatisk opprettet")).toBeDefined();
+    expect(screen.getByText("Sak opprettet")).toBeDefined();
+    expect(screen.queryByText(/ACCESS_MIGRERING/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Vis all historikk (2)" })).toBeDefined();
+  });
+
   it("viser flere filer lastet opp ved opprettelse som ett historikkinnslag", async () => {
     await renderMedRouter(
       <SakHistorikk
