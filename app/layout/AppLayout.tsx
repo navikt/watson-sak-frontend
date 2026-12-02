@@ -2,6 +2,8 @@ import { PageBlock } from "@navikt/ds-react/Page";
 import { Outlet, useMatches } from "react-router";
 import type { LoaderFunctionArgs, ShouldRevalidateFunctionArgs } from "react-router";
 import { getBackendOboToken } from "~/auth/access-token";
+import { useInnloggetBruker } from "~/auth/innlogget-bruker";
+import { HolmesSaksdetaljSperre } from "~/saker/komponenter/HolmesSaksdetaljSperre";
 import { hentInnloggetBruker } from "~/auth/innlogget-bruker.server";
 import { erUtloggetFeil } from "~/auth/session-utløpt.server";
 import { skalBrukeMockdata } from "~/config/env.server";
@@ -58,6 +60,7 @@ type Rutehandle =
   | undefined;
 
 export default function RootLayout() {
+  const bruker = useInnloggetBruker();
   // Ruter kan be om å slippe bredde-begrensningen via `handle`, f.eks. dokumenteditoren
   // som skal bruke hele flaten. De styrer da sine egne marger selv.
   const matches = useMatches();
@@ -89,6 +92,7 @@ export default function RootLayout() {
         </main>
       </div>
       {!skjulFooter && <AppFooter />}
+      <HolmesSaksdetaljSperre erLesebruker={bruker.erLesebruker === true} />
     </div>
   );
 }

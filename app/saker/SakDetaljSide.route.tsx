@@ -46,6 +46,7 @@ import {
   type KontrollsakSaksbehandler,
 } from "./types.backend";
 import { useDisclosure } from "~/utils/useDisclosure";
+import { HolmesSaksdetaljAvvist } from "./komponenter/HolmesSaksdetaljSperre";
 
 export { action, loader };
 
@@ -405,6 +406,13 @@ function SakDetaljSideInnhold() {
  */
 export function ErrorBoundary() {
   const error = useRouteError();
+  if (
+    isRouteErrorResponse(error) &&
+    error.status === 403 &&
+    error.data?.avvisningsgrunn === "HOLMES_LESEBRUKER"
+  ) {
+    return <HolmesSaksdetaljAvvist />;
+  }
   const avvisningsgrunn =
     isRouteErrorResponse(error) &&
     error.status === 403 &&

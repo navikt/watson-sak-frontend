@@ -54,6 +54,11 @@ function harStatus(feil: unknown, status: number): boolean {
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
+  const innlogget = await hentInnloggetBruker({ request });
+  if (innlogget.erLesebruker) {
+    throw data({ avvisningsgrunn: "HOLMES_LESEBRUKER" }, { status: 403 });
+  }
+
   if (!skalBrukeMockdata) {
     const sakReferanse = parseSakId(params.sakId);
     const docId = parseUuid(params.docId, "docId");
@@ -65,28 +70,26 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     // Kommentarene hentes parallelt med dokument og historikk, slik at panelet er
     // fylt allerede ved første render. Feiler kommentarkallet, vil vi fortsatt vise
     // dokumentet – kommentarer skal ikke kunne blokkere saksbehandlingen.
-    const [sak, dokument, innlogget, dokumentHistorikk, kommentarresultat, mapper] =
-      await Promise.all([
-        backendApi.hentKontrollsak(token, sakReferanse),
-        backendApi.hentDokument(token, sakReferanse, docId),
-        hentInnloggetBruker({ request }),
-        // Backend skjuler dokumenthistorikk (404) på avsluttede saker. Det skal ikke
-        // hindre visning av det arkiverte dokumentet.
-        backendApi
-          .hentDokumentHistorikk(token, sakReferanse, docId)
-          .catch((feil: unknown) => (harStatus(feil, 404) ? null : Promise.reject(feil))),
-        hentKommentarlisteFraBackend(token, sakReferanse, docId)
-          .then((liste) => ({ liste, feilet: false }))
-          .catch((feil: unknown): { liste: Kommentarliste | null; feilet: true } => {
-            if (erUtloggetFeil(feil)) throw feil;
-            logger.warn("Kunne ikke hente kommentarer for dokument", {
-              docId,
-              feiltype: feil instanceof Error ? feil.name : typeof feil,
-            });
-            return { liste: null, feilet: true };
-          }),
-        hentMapperstier(token, sakReferanse),
-      ]);
+    const [sak, dokument, dokumentHistorikk, kommentarresultat, mapper] = await Promise.all([
+      backendApi.hentKontrollsak(token, sakReferanse),
+      backendApi.hentDokument(token, sakReferanse, docId),
+      // Backend skjuler dokumenthistorikk (404) på avsluttede saker. Det skal ikke
+      // hindre visning av det arkiverte dokumentet.
+      backendApi
+        .hentDokumentHistorikk(token, sakReferanse, docId)
+        .catch((feil: unknown) => (harStatus(feil, 404) ? null : Promise.reject(feil))),
+      hentKommentarlisteFraBackend(token, sakReferanse, docId)
+        .then((liste) => ({ liste, feilet: false }))
+        .catch((feil: unknown): { liste: Kommentarliste | null; feilet: true } => {
+          if (erUtloggetFeil(feil)) throw feil;
+          logger.warn("Kunne ikke hente kommentarer for dokument", {
+            docId,
+            feiltype: feil instanceof Error ? feil.name : typeof feil,
+          });
+          return { liste: null, feilet: true };
+        }),
+      hentMapperstier(token, sakReferanse),
+    ]);
 
     const kanSe = kanLeseSaksinnhold(sak, innlogget);
 
@@ -145,10 +148,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     throw data("Ingen tilgang til denne saken", { status: 403 });
   }
 
-  const [dokument, innlogget] = await Promise.all([
-    hentDokument(request, String(tilgang.sak.id), parseUuid(params.docId, "docId")),
-    hentInnloggetBruker({ request }),
-  ]);
+  const dokument = await hentDokument(
+    request,
+    String(tilgang.sak.id),
+    parseUuid(params.docId, "docId"),
+  );
   if (!dokument) {
     throw data("Dokument ikke funnet", { status: 404 });
   }

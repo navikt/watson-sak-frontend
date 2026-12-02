@@ -434,7 +434,7 @@ describe("SakDetaljSide loader — backend-sti", () => {
   });
 
   it.each(["AVVIST_HABILITET", "AVVIST_SKJERMING", "AVVIST_VERGE"] as const)(
-    "returnerer bare avvisningsgrunn ved detaljavslag %s før andre kall",
+    "returnerer bare avvisningsgrunn ved detaljavslag %s uten å hente flere saksdata",
     async (avvisningsgrunn) => {
       mockHentKontrollsakForDetalj.mockResolvedValueOnce({
         status: "avvist",
@@ -447,7 +447,7 @@ describe("SakDetaljSide loader — backend-sti", () => {
         init: { status: 403 },
       });
 
-      expect(mockHentInnloggetBruker).not.toHaveBeenCalled();
+      expect(mockHentInnloggetBruker).toHaveBeenCalledTimes(1);
       expect(mockHentHendelser).not.toHaveBeenCalled();
       expect(mockHentSaksbehandlere).not.toHaveBeenCalled();
       expect(mockHentFiler).not.toHaveBeenCalled();
@@ -457,6 +457,29 @@ describe("SakDetaljSide loader — backend-sti", () => {
       expect(mockHentMigreringskandidat).not.toHaveBeenCalled();
     },
   );
+
+  it("avviser Holmes før saksdetaljer eller seksjoner hentes fra backend", async () => {
+    mockHentInnloggetBruker.mockResolvedValueOnce({
+      preferredUsername: "z999999",
+      name: "Lesebruker",
+      navIdent: "Z999999",
+      enhet: "Team Holmes",
+      erLesebruker: true,
+    });
+    const { loader } = await import("./SakDetaljSide.server");
+
+    await expect(loader(lagLoaderArgs())).rejects.toMatchObject({
+      data: { avvisningsgrunn: "HOLMES_LESEBRUKER" },
+      init: { status: 403 },
+    });
+
+    expect(mockHentKontrollsakForDetalj).not.toHaveBeenCalled();
+    expect(mockHentHendelser).not.toHaveBeenCalled();
+    expect(mockHentSaksbehandlere).not.toHaveBeenCalled();
+    expect(mockHentFiler).not.toHaveBeenCalled();
+    expect(mockHentMapper).not.toHaveBeenCalled();
+    expect(mockHentTillatteHandlinger).not.toHaveBeenCalled();
+  });
 
   it("kaster 500 med feil-ID når saken ikke kan hentes, og 403 uendret", async () => {
     mockHentHendelser.mockResolvedValue([]);
