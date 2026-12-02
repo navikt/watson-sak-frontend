@@ -106,7 +106,11 @@ export function utvidAutomatiskMigrertOpprettelse(hendelser: SakHendelse[]): Sak
   const harMigreringPåbegynt = hendelser.some(
     (hendelse) => hendelse.hendelsesType === "MIGRERING_PABEGYNT",
   );
-  if (harMigreringPåbegynt) return hendelser;
+  const harAutomatiskMigrertOpprettelse = hendelser.some(
+    (hendelse) =>
+      hendelse.hendelsesType === "SAK_OPPRETTET" && hendelse.opprettetAvNavn === "ACCESS_MIGRERING",
+  );
+  if (harMigreringPåbegynt || !harAutomatiskMigrertOpprettelse) return hendelser;
 
   return hendelser.flatMap((hendelse) => {
     if (
