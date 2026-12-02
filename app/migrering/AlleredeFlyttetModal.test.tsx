@@ -125,7 +125,7 @@ describe("AlleredeFlyttetModal", () => {
     expect(screen.getByRole("heading", { name: "Saken er oppdatert" })).not.toBeNull();
     expect(
       screen.getByText(
-        "«Opprettet» er satt til 15.01.2023 og PID til 100245 fra Access. Saken er merket som «Allerede flyttet».",
+        "«Opprettet» er satt til 15.01.2023 og PID er satt til 100245 fra Access. Saken er merket som «Allerede flyttet».",
       ),
     ).not.toBeNull();
     expect(revalidateMock).toHaveBeenCalledOnce();
@@ -147,7 +147,7 @@ describe("AlleredeFlyttetModal", () => {
     await oppdaterSvar(view.rerender, { ok: true, intent: "lagre-allerede-flyttet" });
 
     expect(
-      screen.getByText("PID til 100245 fra Access. Saken er merket som «Allerede flyttet»."),
+      screen.getByText("PID er satt til 100245 fra Access. Saken er merket som «Allerede flyttet»."),
     ).not.toBeNull();
   });
 });
