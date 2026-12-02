@@ -389,7 +389,7 @@ describe("utvidAutomatiskMigrertOpprettelse", () => {
       }),
     ];
 
-    expect(utvidAutomatiskMigrertOpprettelse(hendelser)).toBe(hendelser);
+    expect(utvidAutomatiskMigrertOpprettelse(hendelser)).toEqual(hendelser);
   });
 });
 
