@@ -22,7 +22,8 @@ export function lagMockAlleredeFlyttetForhandsvisning(
     navn: sak.personNavn,
     personIdent: sak.personIdent,
     opprettet: sak.opprettet,
-    nyOpprettet: kandidat.referansedato ?? "2023-01-15",
+    // Uten Access-dato beholder saken sin opprettet-dato, slik backend gjør.
+    nyOpprettet: kandidat.referansedato ?? null,
     legacyPid: sak.legacyPid ?? "",
     nyLegacyPid: kandidat.pid,
   };

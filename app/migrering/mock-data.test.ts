@@ -125,7 +125,7 @@ describe("Migrering typer og mock-data", () => {
       opprettet: "2025-02-01T10:00:00Z",
       legacyPid: "eldre-pid",
     });
-    expect(forhandsvisning?.nyOpprettet).toBe("2023-01-15");
+    expect(forhandsvisning?.nyOpprettet).toBeNull();
     expect(forhandsvisning?.legacyPid).toBe("eldre-pid");
   });
 

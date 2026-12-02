@@ -249,7 +249,9 @@ export function mockMigreringKilde(request: Request): MigreringKilde {
       if (!forhandsvisning) return { ok: false, status: 404 };
       sak.legacyKilde = kandidat.legacyKilde;
       sak.legacyPid = kandidat.pid;
-      sak.opprettet = `${forhandsvisning.nyOpprettet}T12:00:00Z`;
+      if (forhandsvisning.nyOpprettet) {
+        sak.opprettet = `${forhandsvisning.nyOpprettet}T12:00:00Z`;
+      }
       state.migreringTildelinger.set(`${ALLEREDE_FLYTTET_NØKKEL}${kandidatId}`, sakId);
       return { ok: true };
     },
