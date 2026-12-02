@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hentInnloggetBruker } from "~/auth/innlogget-bruker.server";
 import { hentAlleSaker } from "~/saker/mock-alle-saker.server";
 import { hentMockState } from "~/testing/mock-store/session.server";
-import { mockMigreringKilde } from "./migrering-kilde-mock.server";
+import { hentMockKandidaterMedStatus, mockMigreringKilde } from "./migrering-kilde-mock.server";
 
 vi.mock("~/auth/innlogget-bruker.server", () => ({ hentInnloggetBruker: vi.fn() }));
 vi.mock("~/saker/mock-alle-saker.server", () => ({ hentAlleSaker: vi.fn() }));
@@ -146,5 +146,35 @@ describe("mockMigreringKilde allerede flyttet", () => {
       opprettet: "2023-08-01T12:00:00Z",
     });
     expect(state.migreringTildelinger.get("__ALLEREDE_FLYTTET__:SV:100245")).toBe("42");
+  });
+
+  it("lar bare én samtidig lagring koble kandidaten til samme sak", async () => {
+    const sak = {
+      id: 42,
+      personNavn: "Testperson",
+      personIdent: "12345678901",
+      opprettet: "2025-02-01T10:00:00Z",
+      legacyPid: null,
+      legacyKilde: null,
+    };
+    settOppSak(sak);
+
+    const [første, andre] = await Promise.all([
+      mockMigreringKilde(request).markerAlleredeFlyttet("SV:100245", "42"),
+      mockMigreringKilde(request).markerAlleredeFlyttet("SV:100245", "42"),
+    ]);
+
+    expect([første, andre].filter((resultat) => resultat.ok)).toHaveLength(1);
+    expect([første, andre].filter((resultat) => !resultat.ok)).toEqual([
+      { ok: false, status: 409 },
+    ]);
+    expect(
+      hentMockKandidaterMedStatus(request, bruker as never).find(
+        (k) => k.kandidatId === "SV:100245",
+      ),
+    ).toMatchObject({
+      migreringsstatus: "FULLSTENDIG",
+      alleredeMigrertTilKontrollsakId: 42,
+    });
   });
 });

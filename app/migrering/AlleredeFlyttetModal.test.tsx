@@ -46,8 +46,8 @@ const forhandsvisning = {
   nyLegacyPid: "100245",
 };
 
-function modal() {
-  return <AlleredeFlyttetModal kandidat={kandidat} onLukk={vi.fn()} />;
+function modal(onLukk = vi.fn()) {
+  return <AlleredeFlyttetModal kandidat={kandidat} onLukk={onLukk} />;
 }
 
 async function oppdaterSvar(rerender: (ui: ReactNode) => void, data: unknown) {
@@ -161,6 +161,27 @@ describe("AlleredeFlyttetModal", () => {
     expect(screen.getByText("Vi vet ikke om saken ble koblet")).not.toBeNull();
     expect(screen.getByText("feil-502")).not.toBeNull();
     expect(screen.getByRole("heading", { name: "Kontroller før du oppdaterer" })).not.toBeNull();
+  });
+
+  it("lukker ikke modalen med Escape mens lagring pågår", async () => {
+    const onLukk = vi.fn();
+    const view = render(modal(onLukk));
+    await finnSak(view);
+    await oppdaterSvar(view.rerender, {
+      ok: true,
+      intent: "finn-allerede-flyttet",
+      data: forhandsvisning,
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Oppdater og marker som flyttet" }));
+      fetcherMock.state = "submitting";
+      view.rerender(modal(onLukk));
+    });
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape", code: "Escape" });
+
+    expect(onLukk).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).not.toBeNull();
   });
 
   it("viser hentefeil, ikke usikker lagring, når «Finn sak» feiler teknisk", async () => {

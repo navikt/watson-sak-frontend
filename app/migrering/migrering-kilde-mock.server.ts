@@ -69,6 +69,14 @@ function mockKandidater(request: Request, bruker: Awaited<ReturnType<typeof hent
   ].map((k) => medAlleredeFlyttetStatus(k, alleredeFlyttet));
 }
 
+export function hentMockKandidaterMedStatus(
+  request: Request,
+  bruker: Awaited<ReturnType<typeof hentInnloggetBruker>>,
+): MigreringKandidat[] {
+  const alleredeFlyttet = hentMockState(request).migreringTildelinger;
+  return merkAlleredeOverforte(request, mockKandidater(request, bruker), alleredeFlyttet);
+}
+
 /** Deler en liste i sider (for mock-data, der backend ikke paginerer). */
 function sideAv(kandidater: MigreringKandidat[], side: number): MigreringSide {
   const totalSider = Math.ceil(kandidater.length / MIGRERING_SIDESTORRELSE);
@@ -247,6 +255,13 @@ export function mockMigreringKilde(request: Request): MigreringKilde {
 
       const forhandsvisning = lagMockAlleredeFlyttetForhandsvisning(kandidat, sak);
       if (!forhandsvisning) return { ok: false, status: 404 };
+      if (sak.legacyPid || sak.legacyKilde) return { ok: false, status: 409 };
+      const oppdatertKandidat = mockKandidater(request, bruker).find(
+        (k) => k.kandidatId === kandidatId,
+      );
+      if (!oppdatertKandidat || hentMigreringsstatus(oppdatertKandidat) !== "IKKE_PABEGYNT") {
+        return { ok: false, status: 409 };
+      }
       sak.legacyKilde = kandidat.legacyKilde;
       sak.legacyPid = kandidat.pid;
       if (forhandsvisning.nyOpprettet) {

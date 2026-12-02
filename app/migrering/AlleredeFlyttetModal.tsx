@@ -153,6 +153,7 @@ export function AlleredeFlyttetModal({
       ref={modalRef}
       open
       onClose={onLukk}
+      onBeforeClose={() => !sender}
       header={{ heading, closeButton: !sender }}
       width="small"
     >
