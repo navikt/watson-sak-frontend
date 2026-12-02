@@ -213,8 +213,8 @@ export function AlleredeFlyttetModal({
                   {forhandsvisning.nyOpprettet && (
                     <>«Opprettet» er satt til {formaterDato(forhandsvisning.nyOpprettet)} og </>
                   )}
-                  PID er satt til {forhandsvisning.nyLegacyPid} fra Access. Saken er merket som «Allerede
-                  flyttet».
+                  PID er satt til {forhandsvisning.nyLegacyPid} fra Access. Saken er merket som
+                  «Allerede flyttet».
                 </BodyShort>
               </VStack>
             )}

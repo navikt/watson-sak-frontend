@@ -147,7 +147,9 @@ describe("AlleredeFlyttetModal", () => {
     await oppdaterSvar(view.rerender, { ok: true, intent: "lagre-allerede-flyttet" });
 
     expect(
-      screen.getByText("PID er satt til 100245 fra Access. Saken er merket som «Allerede flyttet»."),
+      screen.getByText(
+        "PID er satt til 100245 fra Access. Saken er merket som «Allerede flyttet».",
+      ),
     ).not.toBeNull();
   });
 });
