@@ -163,9 +163,11 @@ export function mockMigreringKilde(request: Request): MigreringKilde {
             bruker.navIdent,
             [
               ...egne,
-              ...hentMockAnsattKandidater(tildelinger, ansatteValg).map((k) =>
-                medAlleredeFlyttetStatus(k, tildelinger),
-              ),
+              ...merkAlleredeOverforte(
+                request,
+                hentMockAnsattKandidater(tildelinger, ansatteValg),
+                tildelinger,
+              ).map((k) => medAlleredeFlyttetStatus(k, tildelinger)),
             ].filter((k) => ansatteValg.some((a) => a.navIdent === k.ansvar.navIdent)),
           )
         : egne;
@@ -210,16 +212,17 @@ export function mockMigreringKilde(request: Request): MigreringKilde {
     },
 
     async forhandsvisAlleredeFlyttet(kandidatId, sakId) {
-      if (sakId === "999999") return { ok: false, status: 404 };
-      if (sakId === "100500") return { ok: false, status: 409 };
-      if (sakId !== "100482") return { ok: false, status: 404 };
+      const sak = hentAlleSaker(request).find((kontrollsak) => kontrollsak.id === Number(sakId));
+      if (!sak) return { ok: false, status: 404 };
+      if (sak.legacyPid || sak.legacyKilde) return { ok: false, status: 409 };
+
       const bruker = await hentInnloggetBruker({ request });
       const kandidat = mockKandidater(request, bruker).find((k) => k.kandidatId === kandidatId);
       if (!kandidat) return { ok: false, status: 404 };
       if (hentMigreringsstatus(kandidat) !== "IKKE_PABEGYNT") {
         return { ok: false, status: 409 };
       }
-      const data = lagMockAlleredeFlyttetForhandsvisning(kandidatId);
+      const data = lagMockAlleredeFlyttetForhandsvisning(kandidat, sak);
       if (!data) return { ok: false, status: 404 };
       return {
         ok: true,
@@ -228,9 +231,12 @@ export function mockMigreringKilde(request: Request): MigreringKilde {
     },
 
     async markerAlleredeFlyttet(kandidatId, sakId) {
-      if (sakId === "999999") return { ok: false, status: 404 };
-      if (sakId === "100500") return { ok: false, status: 409 };
-      if (sakId !== "100482") return { ok: false, status: 404 };
+      const state = hentMockState(request);
+      const sak = [...state.kontrollsaker, ...state.mineKontrollsaker].find(
+        (kontrollsak) => kontrollsak.id === Number(sakId),
+      );
+      if (!sak) return { ok: false, status: 404 };
+      if (sak.legacyPid || sak.legacyKilde) return { ok: false, status: 409 };
 
       const bruker = await hentInnloggetBruker({ request });
       const kandidat = mockKandidater(request, bruker).find((k) => k.kandidatId === kandidatId);
@@ -239,19 +245,12 @@ export function mockMigreringKilde(request: Request): MigreringKilde {
         return { ok: false, status: 409 };
       }
 
-      const state = hentMockState(request);
+      const forhandsvisning = lagMockAlleredeFlyttetForhandsvisning(kandidat, sak);
+      if (!forhandsvisning) return { ok: false, status: 404 };
+      sak.legacyKilde = kandidat.legacyKilde;
+      sak.legacyPid = kandidat.pid;
+      sak.opprettet = `${forhandsvisning.nyOpprettet}T12:00:00Z`;
       state.migreringTildelinger.set(`${ALLEREDE_FLYTTET_NØKKEL}${kandidatId}`, sakId);
-      const sak = [...state.kontrollsaker, ...state.mineKontrollsaker].find(
-        (kontrollsak) => kontrollsak.id === Number(sakId),
-      );
-      if (sak) {
-        const forhandsvisning = lagMockAlleredeFlyttetForhandsvisning(kandidatId);
-        sak.legacyKilde = kandidat.legacyKilde;
-        sak.legacyPid = kandidat.legacyPid;
-        if (forhandsvisning?.nyOpprettet) {
-          sak.opprettet = `${forhandsvisning.nyOpprettet}T12:00:00Z`;
-        }
-      }
       return { ok: true };
     },
   };

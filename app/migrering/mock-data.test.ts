@@ -5,7 +5,10 @@ import {
   type MigreringKategori,
   type Migreringskilde,
 } from "./types";
-import { hentMockMigreringKandidater } from "./mock-data.server";
+import {
+  hentMockMigreringKandidater,
+  lagMockAlleredeFlyttetForhandsvisning,
+} from "./mock-data.server";
 
 describe("Migrering typer og mock-data", () => {
   it("har oppdaterte kandidatfelter iht 2.a kontrakten (kategori, legacyKilde, legacyPid, enhet, ekskluderFraStatistikk)", () => {
@@ -80,6 +83,50 @@ describe("Migrering typer og mock-data", () => {
     expect(
       agiverKandidat?.kildefelter.some((f) => f.felt === "SVRES" && f.verdi === "Anm. Agiver"),
     ).toBe(true);
+  });
+
+  it("bygger forhåndsvisning av faktisk sak og kandidatens referansedato", () => {
+    const kandidat = hentMockMigreringKandidater("Z999999").find(
+      (k) => k.kandidatId === "SV:100245",
+    );
+    expect(kandidat).toBeDefined();
+    if (!kandidat) return;
+
+    expect(
+      lagMockAlleredeFlyttetForhandsvisning(kandidat, {
+        id: 42,
+        personNavn: "Testperson",
+        personIdent: "12345678901",
+        opprettet: "2025-02-01T10:00:00Z",
+        legacyPid: null,
+      }),
+    ).toEqual({
+      sakId: 42,
+      navn: "Testperson",
+      personIdent: "12345678901",
+      opprettet: "2025-02-01T10:00:00Z",
+      nyOpprettet: "2023-08-01",
+      legacyPid: "",
+      nyLegacyPid: "100245",
+    });
+  });
+
+  it("bruker fast testdato når kandidaten mangler referansedato", () => {
+    const kandidat = hentMockMigreringKandidater("Z999999").find(
+      (k) => k.kandidatId === "SV:100503",
+    );
+    expect(kandidat).toBeDefined();
+    if (!kandidat) return;
+
+    const forhandsvisning = lagMockAlleredeFlyttetForhandsvisning(kandidat, {
+      id: 43,
+      personNavn: "Testperson",
+      personIdent: "12345678901",
+      opprettet: "2025-02-01T10:00:00Z",
+      legacyPid: "eldre-pid",
+    });
+    expect(forhandsvisning?.nyOpprettet).toBe("2023-01-15");
+    expect(forhandsvisning?.legacyPid).toBe("eldre-pid");
   });
 
   it("har kandidater med vurdering MA_AVKLARES i mockdata", () => {

@@ -7,18 +7,24 @@ import type {
 } from "./types";
 
 export function lagMockAlleredeFlyttetForhandsvisning(
-  kandidatId: string,
+  kandidat: Pick<MigreringKandidat, "pid" | "referansedato">,
+  sak: {
+    id: number;
+    personNavn: string;
+    personIdent: string;
+    opprettet: string;
+    legacyPid?: string | null;
+  },
 ): AlleredeFlyttetForhandsvisning | null {
-  const nyLegacyPid = kandidatId.split(":").at(-1);
-  if (!nyLegacyPid) return null;
+  if (!kandidat.pid) return null;
   return {
-    sakId: 100482,
-    navn: "Ada Eksempel",
-    personIdent: "12345678901",
-    opprettet: "2025-11-05T12:00:00Z",
-    nyOpprettet: "2023-01-15",
-    legacyPid: "100245",
-    nyLegacyPid,
+    sakId: sak.id,
+    navn: sak.personNavn,
+    personIdent: sak.personIdent,
+    opprettet: sak.opprettet,
+    nyOpprettet: kandidat.referansedato ?? "2023-01-15",
+    legacyPid: sak.legacyPid ?? "",
+    nyLegacyPid: kandidat.pid,
   };
 }
 
