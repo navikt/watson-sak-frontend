@@ -5,6 +5,7 @@ import { hentMockState } from "~/testing/mock-store/session.server";
 import type { MigreringKilde } from "./migrering-kilde.server";
 import {
   hentMockAnsattKandidater,
+  lagMockAlleredeFlyttetForhandsvisning,
   hentMockMigreringKandidater,
   MOCK_MIGRERING_ANSATTE,
   MOCK_MIGRERING_MOTTAKERE,
@@ -42,6 +43,28 @@ function merkAlleredeOverforte(
     }
     return { ...k, alleredeMigrertTilKontrollsakId: treff.id };
   });
+}
+
+const ALLEREDE_FLYTTET_NØKKEL = "__ALLEREDE_FLYTTET__:";
+
+function medAlleredeFlyttetStatus(
+  kandidat: MigreringKandidat,
+  alleredeFlyttet: ReadonlyMap<string, string>,
+): MigreringKandidat {
+  return alleredeFlyttet.has(`${ALLEREDE_FLYTTET_NØKKEL}${kandidat.kandidatId}`)
+    ? { ...kandidat, migreringsstatus: "FULLSTENDIG", fullfortType: "ALLEREDE_FLYTTET" }
+    : kandidat;
+}
+
+function mockKandidater(
+  request: Request,
+  bruker: Awaited<ReturnType<typeof hentInnloggetBruker>>,
+) {
+  const alleredeFlyttet = hentMockState(request).migreringTildelinger;
+  return [
+    ...hentMockMigreringKandidater(bruker.navIdent),
+    ...(bruker.erLeder ? hentMockAnsattKandidater(new Map()) : []),
+  ].map((k) => medAlleredeFlyttetStatus(k, alleredeFlyttet));
 }
 
 /** Deler en liste i sider (for mock-data, der backend ikke paginerer). */
@@ -99,11 +122,12 @@ export function mockMigreringKilde(request: Request): MigreringKilde {
   return {
     async hentLister({ side, filter }) {
       const bruker = await hentInnloggetBruker({ request });
+      const state = hentMockState(request);
+      const tildelinger = state.migreringTildelinger;
       const kandidater = merkAlleredeOverforte(
         request,
         hentMockMigreringKandidater(bruker.navIdent),
-      );
-      const tildelinger = hentMockState(request).migreringTildelinger;
+      ).map((k) => medAlleredeFlyttetStatus(k, tildelinger));
       const ansatteValg: MigreringAnsatt[] = bruker.erLeder
         ? [
             ...MOCK_MIGRERING_ANSATTE,
@@ -134,7 +158,9 @@ export function mockMigreringKilde(request: Request): MigreringKilde {
       const alle = bruker.erLeder
         ? egneFørst(
             bruker.navIdent,
-            [...egne, ...hentMockAnsattKandidater(tildelinger, ansatteValg)].filter((k) =>
+              [...egne, ...hentMockAnsattKandidater(tildelinger, ansatteValg).map((k) =>
+                medAlleredeFlyttetStatus(k, tildelinger),
+              )].filter((k) =>
               ansatteValg.some((a) => a.navIdent === k.ansvar.navIdent),
             ),
           )
@@ -176,6 +202,43 @@ export function mockMigreringKilde(request: Request): MigreringKilde {
         throw data("Saken er allerede påbegynt og kan ikke flyttes til en annen", { status: 409 });
       }
       tildelinger.set(kandidatId, navIdent);
+      return { ok: true };
+    },
+
+    async forhandsvisAlleredeFlyttet(kandidatId, sakId) {
+      if (sakId === "999999") return { ok: false, status: 404 };
+      if (sakId === "100500") return { ok: false, status: 409 };
+      if (sakId !== "100482") return { ok: false, status: 404 };
+      const bruker = await hentInnloggetBruker({ request });
+      const kandidat = mockKandidater(request, bruker).find((k) => k.kandidatId === kandidatId);
+      if (!kandidat) return { ok: false, status: 404 };
+      if (hentMigreringsstatus(kandidat) !== "IKKE_PABEGYNT") {
+        return { ok: false, status: 409 };
+      }
+      const data = lagMockAlleredeFlyttetForhandsvisning(kandidatId);
+      if (!data) return { ok: false, status: 404 };
+      return {
+        ok: true,
+        data,
+      };
+    },
+
+    async markerAlleredeFlyttet(kandidatId, sakId) {
+      if (sakId === "999999") return { ok: false, status: 404 };
+      if (sakId === "100500") return { ok: false, status: 409 };
+      if (sakId !== "100482") return { ok: false, status: 404 };
+
+      const bruker = await hentInnloggetBruker({ request });
+      const kandidat = mockKandidater(request, bruker).find((k) => k.kandidatId === kandidatId);
+      if (!kandidat) return { ok: false, status: 404 };
+      if (hentMigreringsstatus(kandidat) !== "IKKE_PABEGYNT") {
+        return { ok: false, status: 409 };
+      }
+
+      hentMockState(request).migreringTildelinger.set(
+        `${ALLEREDE_FLYTTET_NØKKEL}${kandidatId}`,
+        sakId,
+      );
       return { ok: true };
     },
   };

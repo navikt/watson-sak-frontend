@@ -1,9 +1,26 @@
 import type {
+  AlleredeFlyttetForhandsvisning,
   MigreringAnsatt,
   MigreringKandidat,
   MigreringMottakere,
   Migreringsstatus,
 } from "./types";
+
+export function lagMockAlleredeFlyttetForhandsvisning(
+  kandidatId: string,
+): AlleredeFlyttetForhandsvisning | null {
+  const nyLegacyPid = kandidatId.split(":").at(-1);
+  if (!nyLegacyPid) return null;
+  return {
+    sakId: 100482,
+    navn: "Ada Eksempel",
+    personIdent: "12345678901",
+    opprettet: "2025-11-05T12:00:00Z",
+    nyOpprettet: "2023-01-15",
+    legacyPid: "100245",
+    nyLegacyPid,
+  };
+}
 
 // Syntetiske visningseksempler uten reelle FNR. Dekker alle 6 kategorier iht 2.a frosset kontrakt.
 function utredningsfelter(

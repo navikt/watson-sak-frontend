@@ -44,6 +44,7 @@ const kandidatSchema = z.object({
   grunnlag: z.array(z.object({ felt: z.string(), verdi: z.string().nullable() })),
   alleredeMigrertTilKontrollsakId: z.number().nullable(),
   migreringsstatus: z.enum(["IKKE_PABEGYNT", "UNDER_MIGRERING", "FULLSTENDIG"]).nullish(),
+  fullfortType: z.enum(["FLYTTET", "ALLEREDE_FLYTTET"]).nullish(),
   hentetTidspunkt: z.string(),
   personIdent: z.string().nullable(),
 });
@@ -152,6 +153,7 @@ export async function hentMigreringsliste(
     kildefelter: k.grunnlag,
     alleredeMigrertTilKontrollsakId: k.alleredeMigrertTilKontrollsakId,
     migreringsstatus: k.migreringsstatus ?? undefined,
+    fullfortType: k.fullfortType ?? null,
     hentetTidspunkt: k.hentetTidspunkt,
     personIdent: k.personIdent,
   }));

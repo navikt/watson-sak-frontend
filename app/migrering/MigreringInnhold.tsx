@@ -25,6 +25,7 @@ import { sporHendelse } from "~/analytics/analytics";
 import { erTekniskFeilSvar, Innsendingsfeil } from "~/feilhåndtering/Innsendingsfeil";
 import { INNSENDINGSFEIL } from "~/feilhåndtering/feilmeldinger";
 import type { TildelingsSvar } from "./MigreringSide.server";
+import { AlleredeFlyttetModal } from "./AlleredeFlyttetModal";
 import {
   hentMigreringsstatus,
   MIGRERING_SIDESTORRELSE,
@@ -115,11 +116,17 @@ export function MigreringInnhold({ lister }: { lister: MigreringLister }) {
   );
 }
 
-function StatusTag({ kandidat }: { kandidat: Pick<MigreringKandidat, "migreringsstatus"> }) {
-  const status = hentMigreringsstatus(kandidat);
+function StatusTag({
+  kandidat,
+}: {
+  kandidat: Pick<MigreringKandidat, "migreringsstatus" | "fullfortType">;
+}) {
+  const status = kandidat.fullfortType ? "FULLSTENDIG" : hentMigreringsstatus(kandidat);
+  const etikett =
+    kandidat.fullfortType === "ALLEREDE_FLYTTET" ? "Allerede flyttet" : statusEtikett[status];
   return (
     <Tag variant="moderate" data-color={STATUSFARGE[status]} size="small">
-      {statusEtikett[status]}
+      {etikett}
     </Tag>
   );
 }
@@ -136,6 +143,7 @@ function Kandidatliste({
   mottakerValg: MigreringMottakere;
 }) {
   const [endrer, setEndrer] = useState<MigreringKandidat | null>(null);
+  const [markerAlleredeFlyttet, setMarkerAlleredeFlyttet] = useState<MigreringKandidat | null>(null);
 
   return (
     <>
@@ -147,14 +155,10 @@ function Kandidatliste({
               <Table.HeaderCell scope="col">Fødsels- eller d-nummer</Table.HeaderCell>
               <Table.HeaderCell scope="col">Opprettet i Access</Table.HeaderCell>
               <Table.HeaderCell scope="col">Status</Table.HeaderCell>
-              {erLeder && (
-                <>
-                  <Table.HeaderCell scope="col">Saksbehandler</Table.HeaderCell>
-                  <Table.HeaderCell scope="col">
-                    <span className="sr-only">Handling</span>
-                  </Table.HeaderCell>
-                </>
-              )}
+              {erLeder && <Table.HeaderCell scope="col">Saksbehandler</Table.HeaderCell>}
+              <Table.HeaderCell scope="col">
+                <span className="sr-only">Handling</span>
+              </Table.HeaderCell>
             </Table.Row>
           </Table.Header>
           {delIGrupper(side.kandidater, erLeder ? egenNavIdent : undefined).map((gruppe) => (
@@ -188,15 +192,25 @@ function Kandidatliste({
                       <StatusTag kandidat={k} />
                     </Table.DataCell>
                     {erLeder && (
-                      <>
-                        <Table.DataCell>
-                          {k.ansvarligNavn ?? k.ansvar.navIdent ?? "–"}
-                        </Table.DataCell>
-                        <Table.DataCell>
-                          {hentMigreringsstatus(k) === "IKKE_PABEGYNT" &&
-                            mottakerValg.mottakere.some(
-                              (a) => a.navIdent !== k.ansvar.navIdent,
-                            ) && (
+                      <Table.DataCell>
+                        {k.ansvarligNavn ?? k.ansvar.navIdent ?? "–"}
+                      </Table.DataCell>
+                    )}
+                    <Table.DataCell>
+                      {hentMigreringsstatus(k) === "IKKE_PABEGYNT" && (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            data-rad-handling
+                            variant="tertiary"
+                            size="small"
+                            aria-label={`Marker PID ${k.legacyPid} som allerede flyttet`}
+                            onClick={() => setMarkerAlleredeFlyttet(k)}
+                          >
+                            Allerede flyttet
+                          </Button>
+                          {erLeder &&
+                            mottakerValg.mottakere.some((a) => a.navIdent !== k.ansvar.navIdent) && (
                               <Button
                                 type="button"
                                 data-rad-handling
@@ -208,9 +222,9 @@ function Kandidatliste({
                                 Endre tildeling
                               </Button>
                             )}
-                        </Table.DataCell>
-                      </>
-                    )}
+                        </div>
+                      )}
+                    </Table.DataCell>
                   </Table.Row>
                 </Fragment>
               ))}
@@ -230,6 +244,12 @@ function Kandidatliste({
           mottakerValg={mottakerValg}
           egenNavIdent={egenNavIdent}
           onLukk={() => setEndrer(null)}
+        />
+      )}
+      {markerAlleredeFlyttet && (
+        <AlleredeFlyttetModal
+          kandidat={markerAlleredeFlyttet}
+          onLukk={() => setMarkerAlleredeFlyttet(null)}
         />
       )}
     </>

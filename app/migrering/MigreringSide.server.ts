@@ -1,10 +1,37 @@
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { hentInnloggetBruker } from "~/auth/innlogget-bruker.server";
 import { tekniskFeilSvar } from "~/feilhåndtering/teknisk-feil.server";
-import { velgMigreringKilde, type TildelingsSvar } from "./migrering-kilde.server";
+import {
+  velgMigreringKilde,
+  type ForhandsvisAlleredeFlyttetSvar,
+  type MarkerAlleredeFlyttetSvar,
+  type TildelingsSvar,
+} from "./migrering-kilde.server";
+import type { AlleredeFlyttetForhandsvisning } from "./types";
 import { MIGRERINGSSTATUSER, type MigreringFilter, type MigreringLister } from "./types";
+import { parseKandidatId, parseSakId } from "./allerede-flyttet-validering.server";
 
-export type { TildelingsSvar };
+export type {
+  AlleredeFlyttetForhandsvisning,
+  ForhandsvisAlleredeFlyttetSvar,
+  MarkerAlleredeFlyttetSvar,
+  TildelingsSvar,
+};
+
+export type AlleredeFlyttetActionSvar =
+  | {
+      ok: true;
+      intent: "finn-allerede-flyttet";
+      data: AlleredeFlyttetForhandsvisning;
+    }
+  | { ok: true; intent: "lagre-allerede-flyttet" }
+  | {
+      ok: false;
+      intent: "finn-allerede-flyttet" | "lagre-allerede-flyttet";
+      status: 400 | 404 | 409 | "feil";
+      feltFeil?: string;
+      felt?: "kandidatId" | "sakId";
+    };
 
 /** Sidenummer fra URL-en. Ugyldige verdier gir side 1. */
 function lesSide(url: URL, navn: string): number {
@@ -44,12 +71,68 @@ const NAV_IDENT_MØNSTER = /^[A-Za-z]\d{6}$/;
 /** Lederen flytter en kandidat til en annen ansatt. Kilden avgjør om lederen har rett til det. */
 export async function action({
   request,
-}: ActionFunctionArgs): Promise<TildelingsSvar | ReturnType<typeof tekniskFeilSvar>> {
+}: ActionFunctionArgs): Promise<
+  | TildelingsSvar
+  | AlleredeFlyttetActionSvar
+  | ReturnType<typeof tekniskFeilSvar>
+  | ReturnType<typeof data<AlleredeFlyttetActionSvar>>
+> {
+  const skjema = await request.formData();
+  const intent = skjema.get("intent");
+  if (intent === "finn-allerede-flyttet" || intent === "lagre-allerede-flyttet") {
+    const kandidatId = parseKandidatId(skjema);
+    if (!kandidatId) {
+      return data(
+        {
+          ok: false,
+          intent,
+          status: 400,
+          feltFeil: "Kandidaten kunne ikke identifiseres. Last siden på nytt.",
+          felt: "kandidatId",
+        } satisfies AlleredeFlyttetActionSvar,
+        { status: 400 },
+      );
+    }
+    const sakId = parseSakId(skjema);
+    if (!sakId) {
+      return data(
+        {
+          ok: false,
+          intent,
+          status: 400,
+          feltFeil: "Skriv inn en saks-ID med bare sifre.",
+          felt: "sakId",
+        } satisfies AlleredeFlyttetActionSvar,
+        { status: 400 },
+      );
+    }
+
+    const kilde = velgMigreringKilde(request);
+    try {
+      if (intent === "finn-allerede-flyttet") {
+        const svar: ForhandsvisAlleredeFlyttetSvar = await kilde.forhandsvisAlleredeFlyttet(
+          kandidatId,
+          sakId,
+        );
+        return { ...svar, intent };
+      }
+      const svar: MarkerAlleredeFlyttetSvar = await kilde.markerAlleredeFlyttet(kandidatId, sakId);
+      return { ...svar, intent };
+    } catch (feil) {
+      return tekniskFeilSvar(feil, {
+        kontekst: intent === "finn-allerede-flyttet" ? "finne eksisterende migreringssak" : "markere migreringssak som allerede flyttet",
+        request,
+      });
+    }
+  }
+  if (intent !== null && intent !== "") {
+    throw data("Ukjent migreringshandling", { status: 400 });
+  }
+
   const bruker = await hentInnloggetBruker({ request });
   if (!bruker.erLeder) {
     throw data("Bare ledere kan endre tildeling", { status: 403 });
   }
-  const skjema = await request.formData();
   const kandidatId = String(skjema.get("kandidatId") ?? "");
   const navIdent = String(skjema.get("navIdent") ?? "");
   if (!KANDIDAT_ID_MØNSTER.test(kandidatId) || !NAV_IDENT_MØNSTER.test(navIdent)) {

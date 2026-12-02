@@ -2,11 +2,23 @@ import { skalBrukeMockdata } from "~/config/env.server";
 import type { hentInnloggetBruker } from "~/auth/innlogget-bruker.server";
 import { httpMigreringKilde } from "./migrering-kilde-http.server";
 import { mockMigreringKilde } from "./migrering-kilde-mock.server";
-import type { MigreringFilter, MigreringLister } from "./types";
+import type {
+  AlleredeFlyttetForhandsvisning,
+  MigreringFilter,
+  MigreringLister,
+} from "./types";
 
 type MigreringBruker = Awaited<ReturnType<typeof hentInnloggetBruker>>;
 
 export type TildelingsSvar = { ok: true } | { ok: false; feil: string };
+
+export type AlleredeFlyttetFeilstatus = 404 | 409 | "feil";
+export type ForhandsvisAlleredeFlyttetSvar =
+  | { ok: true; data: AlleredeFlyttetForhandsvisning }
+  | { ok: false; status: AlleredeFlyttetFeilstatus };
+export type MarkerAlleredeFlyttetSvar =
+  | { ok: true }
+  | { ok: false; status: AlleredeFlyttetFeilstatus };
 
 /**
  * Seam mellom migreringssiden og der kandidatene kommer fra. Loader og action kjenner bare dette interfacet.
@@ -21,6 +33,11 @@ export interface MigreringKilde {
     kandidatId: string;
     navIdent: string;
   }): Promise<TildelingsSvar>;
+  forhandsvisAlleredeFlyttet(
+    kandidatId: string,
+    sakId: string,
+  ): Promise<ForhandsvisAlleredeFlyttetSvar>;
+  markerAlleredeFlyttet(kandidatId: string, sakId: string): Promise<MarkerAlleredeFlyttetSvar>;
 }
 
 /** Velges per forespørsel, siden mock-modus og miljø kan styres per kjøring (og i tester). */
