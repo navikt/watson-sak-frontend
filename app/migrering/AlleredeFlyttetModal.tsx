@@ -56,6 +56,8 @@ export function AlleredeFlyttetModal({
   );
   const [feil, setFeil] = useState<ModalFeil | null>(null);
   const [tekniskFeil, setTekniskFeil] = useState<TekniskFeil | null>(null);
+  // Henting er trygg å prøve på nytt. Bare lagring kan ha usikkert utfall.
+  const [tekniskFeilVedLagring, setTekniskFeilVedLagring] = useState(false);
   const [aktivIntent, setAktivIntent] = useState<Intent | null>(null);
   const dataVedInnsending = useRef<FetcherSvar | undefined>(undefined);
   const modalRef = useRef<HTMLDialogElement>(null);
@@ -83,6 +85,7 @@ export function AlleredeFlyttetModal({
 
     if (erTekniskFeilSvar(svar)) {
       setTekniskFeil(svar as TekniskFeil);
+      setTekniskFeilVedLagring(aktivIntent === "lagre-allerede-flyttet");
       setFeil(null);
       setAktivIntent(null);
       return;
@@ -156,7 +159,14 @@ export function AlleredeFlyttetModal({
       <form onSubmit={sendInn}>
         <Modal.Body>
           <VStack gap="space-16">
-            <Innsendingsfeil svar={tekniskFeil} tekster={INNSENDINGSFEIL.lagreResultat} />
+            <Innsendingsfeil
+              svar={tekniskFeil}
+              tekster={
+                tekniskFeilVedLagring
+                  ? INNSENDINGSFEIL.markerAlleredeFlyttet
+                  : INNSENDINGSFEIL.hentAlleredeFlyttet
+              }
+            />
             {visning === "finn" && (
               <>
                 <BodyShort size="small" textColor="subtle">

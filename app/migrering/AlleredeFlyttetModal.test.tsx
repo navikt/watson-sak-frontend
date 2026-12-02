@@ -158,9 +158,25 @@ describe("AlleredeFlyttetModal", () => {
       usikker: true,
     });
 
-    expect(screen.getByText("Vi vet ikke om resultatet ble lagret")).not.toBeNull();
+    expect(screen.getByText("Vi vet ikke om saken ble koblet")).not.toBeNull();
     expect(screen.getByText("feil-502")).not.toBeNull();
     expect(screen.getByRole("heading", { name: "Kontroller før du oppdaterer" })).not.toBeNull();
+  });
+
+  it("viser hentefeil, ikke usikker lagring, når «Finn sak» feiler teknisk", async () => {
+    const view = render(modal());
+    await finnSak(view);
+
+    await oppdaterSvar(view.rerender, {
+      ok: false,
+      feil: "Det oppstod en teknisk feil.",
+      feilId: "feil-504",
+      teknisk: true,
+      usikker: true,
+    });
+
+    expect(screen.getByText("Vi fikk ikke hentet saken")).not.toBeNull();
+    expect(screen.queryByText("Vi vet ikke om saken ble koblet")).toBeNull();
   });
 
   it("utelater dato fra kvitteringen når Access-datoen beholdes", async () => {
