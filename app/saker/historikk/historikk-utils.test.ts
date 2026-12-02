@@ -225,6 +225,23 @@ describe("hendelseTittel", () => {
     expect(hendelseBeskrivelse(hendelse)).toBeNull();
   });
 
+  it("viser opprinnelig Access-dato for MIGRERING_ALLEREDE_FLYTTET", () => {
+    const hendelse = lagHendelse({
+      hendelsesType: "MIGRERING_ALLEREDE_FLYTTET",
+      beskrivelse: "Koblet til sak i Access",
+      opprettetIAccess: "2016-06-10",
+    });
+
+    expect(hendelseTittel(hendelse)).toBe("Koblet til sak i Access");
+    expect(hendelseBeskrivelse(hendelse)).toBe("Opprinnelig opprettet i Access 10. juni 2016");
+  });
+
+  it("viser ingen beskrivelse for MIGRERING_ALLEREDE_FLYTTET uten Access-dato", () => {
+    const hendelse = lagHendelse({ hendelsesType: "MIGRERING_ALLEREDE_FLYTTET" });
+
+    expect(hendelseBeskrivelse(hendelse)).toBeNull();
+  });
+
   it.each([
     ["MIGRERING_PABEGYNT", "Opprettet i Watson"],
     ["MIGRERING_FULLFORT", "Saken er ferdig flyttet"],

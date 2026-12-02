@@ -32,7 +32,7 @@ import {
 } from "~/saker/visning";
 import { POLITIDISTRIKTER } from "~/saker/politidistrikter";
 import { formaterSteg } from "~/saker/visning";
-import { NORSK_TIDSSONE } from "~/utils/date-utils";
+import { formaterDato, NORSK_TIDSSONE } from "~/utils/date-utils";
 import type { SakHendelse } from "./typer";
 
 export function erManuellHendelse(hendelse: SakHendelse): boolean {
@@ -367,10 +367,15 @@ export function hendelseBeskrivelse(
   if (
     hendelse.hendelsesType === "MANUELL_HENDELSE_REDIGERT" ||
     hendelse.hendelsesType === "MIGRERING_PABEGYNT" ||
-    hendelse.hendelsesType === "MIGRERING_FULLFORT" ||
-    hendelse.hendelsesType === "MIGRERING_ALLEREDE_FLYTTET"
+    hendelse.hendelsesType === "MIGRERING_FULLFORT"
   ) {
     return null;
+  }
+
+  if (hendelse.hendelsesType === "MIGRERING_ALLEREDE_FLYTTET") {
+    return hendelse.opprettetIAccess
+      ? `Opprinnelig opprettet i Access ${formaterDato(hendelse.opprettetIAccess)}`
+      : null;
   }
 
   if (hendelse.hendelsesType === "SAK_OVERFORT") {

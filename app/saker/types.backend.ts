@@ -497,6 +497,8 @@ export const kontrollsakHendelseResponseObjectSchema = z.object({
   delAvFlytting: z.boolean().nullable().optional(),
   oppgaveTema: z.string().nullable().optional(),
   tilknyttetJournalpostId: z.string().nullable().optional(),
+  /** ISO-dato. Bare satt for MIGRERING_ALLEREDE_FLYTTET når Access hadde en opprettet-dato. */
+  opprettetIAccess: z.string().nullable().optional(),
 });
 
 export const kontrollsakHendelseResponseSchema = z.preprocess(
