@@ -348,6 +348,8 @@ export function hendelseTittel(hendelse: SakHendelse, forrigeHendelse?: SakHende
       return "Opprettet i Watson";
     case "MIGRERING_FULLFORT":
       return "Saken er ferdig flyttet";
+    case "MIGRERING_ALLEREDE_FLYTTET":
+      return "Koblet til sak i Access";
     default:
       return hendelse.hendelsesType;
   }
@@ -365,7 +367,8 @@ export function hendelseBeskrivelse(
   if (
     hendelse.hendelsesType === "MANUELL_HENDELSE_REDIGERT" ||
     hendelse.hendelsesType === "MIGRERING_PABEGYNT" ||
-    hendelse.hendelsesType === "MIGRERING_FULLFORT"
+    hendelse.hendelsesType === "MIGRERING_FULLFORT" ||
+    hendelse.hendelsesType === "MIGRERING_ALLEREDE_FLYTTET"
   ) {
     return null;
   }
@@ -632,6 +635,7 @@ export function HendelseBullet({ hendelse }: { hendelse: SakHendelse }) {
     case "MIGRERING_PABEGYNT":
       return <FilesIcon {...iconProps} />;
     case "MIGRERING_FULLFORT":
+    case "MIGRERING_ALLEREDE_FLYTTET":
       return <CheckmarkCircleIcon {...iconProps} />;
     default:
       return <ClockIcon {...iconProps} />;

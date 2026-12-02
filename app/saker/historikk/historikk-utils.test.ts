@@ -228,6 +228,7 @@ describe("hendelseTittel", () => {
   it.each([
     ["MIGRERING_PABEGYNT", "Opprettet i Watson"],
     ["MIGRERING_FULLFORT", "Saken er ferdig flyttet"],
+    ["MIGRERING_ALLEREDE_FLYTTET", "Koblet til sak i Access"],
     ["SAK_FRISTILT", "Saksbehandler fjernet"],
     ["SAK_DELT", "Sak delt"],
     ["SAK_OVERFORT", "Saksbehandler endret"],
