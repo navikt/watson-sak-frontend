@@ -5,12 +5,15 @@ import { ventPåHydrering } from "~/test/vent-på-hydrering";
 const sporsmal = "Hvordan er førsteinntrykket ditt av Watson Sak?";
 const tilbakemeldingsknapp = "Gi tilbakemelding på Watson Sak";
 
+// playwright.config.ts starter alle andre tester med undersøkelsen lukket. Her vil vi se den.
+test.use({ storageState: { cookies: [], origins: [] } });
+
 test.describe("Lumi-undersøkelse", () => {
   test("vises automatisk, kan åpnes fra innstillinger og husker avvisning", async ({ page }) => {
     await page.goto("/", { waitUntil: "networkidle" });
     await ventPåHydrering(page);
-    const lumiPanel = page.locator("[aria-labelledby]").filter({ hasText: sporsmal });
-    await expect(lumiPanel).toBeVisible();
+    const lumiPanel = page.locator("[data-lumi-survey-panel-label]");
+    await expect(lumiPanel.getByRole("heading", { name: sporsmal })).toBeVisible();
 
     await lumiPanel.getByRole("button", { name: "Lukk" }).click();
     await expect(lumiPanel).not.toBeVisible();
@@ -24,7 +27,7 @@ test.describe("Lumi-undersøkelse", () => {
     await expect(undersokelse).toBeVisible();
     await undersokelse.click();
     await expect(innstillinger).not.toBeVisible();
-    await expect(lumiPanel).toBeVisible();
+    await expect(lumiPanel.getByRole("heading", { name: sporsmal })).toBeVisible();
     await expect(lumiPanel.locator(":focus")).toHaveCount(1);
 
     await page.goto("/saker/101", { waitUntil: "networkidle" });

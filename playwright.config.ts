@@ -14,6 +14,34 @@ if (!/^http:\/\/localhost:\d+$/.test(lederBaseUrl)) {
 }
 
 /**
+ * Lumi-undersøkelsen åpner seg automatisk på hovedmenysidene i mockmodus, der alle flagg er på.
+ * Panelet ligger over innholdet og stjeler klikk og fokus i de andre testene, så vi starter
+ * hver test med undersøkelsen markert som lukket. `tilbakemelding.spec.ts` nullstiller dette selv.
+ */
+function medLumiLukket(origin: string) {
+  return {
+    cookies: [],
+    origins: [
+      {
+        origin,
+        localStorage: [
+          {
+            name: "lumi-dismissed-watson-sak-pilot",
+            value: JSON.stringify({
+              version: 1,
+              state: "dismissed",
+              dismissedAt: "2026-01-01T00:00:00.000Z",
+              resumeAt: null,
+              hideCompletely: true,
+            }),
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/**
  * Playwright-konfigurasjon for Watson Søk
  * Se https://playwright.dev/docs/test-configuration
  */
@@ -58,7 +86,10 @@ export default defineConfig({
     {
       name: "chromium",
       testIgnore: /.*\.leder\.spec\.(ts|tsx)$/,
-      use: { ...devices["Desktop Chrome"] },
+      use: {
+        ...devices["Desktop Chrome"],
+        storageState: medLumiLukket(lokalBaseUrl ?? "http://localhost:5174"),
+      },
     },
     ...(lokalBaseUrl && !process.env.PLAYWRIGHT_LEDER_BASE_URL
       ? []
@@ -66,7 +97,11 @@ export default defineConfig({
           {
             name: "leder",
             testMatch: /.*\.leder\.spec\.(ts|tsx)$/,
-            use: { ...devices["Desktop Chrome"], baseURL: lederBaseUrl },
+            use: {
+              ...devices["Desktop Chrome"],
+              baseURL: lederBaseUrl,
+              storageState: medLumiLukket(lederBaseUrl),
+            },
           },
         ]),
   ],
