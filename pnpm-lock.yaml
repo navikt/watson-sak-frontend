@@ -48,6 +48,9 @@ importers:
       '@navikt/ds-tailwind':
         specifier: ^8.20.1
         version: 8.20.1
+      '@navikt/lumi-survey':
+        specifier: ^2.6.0
+        version: 2.6.0(@navikt/ds-css@8.20.1)(@navikt/ds-react@8.20.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@navikt/oasis':
         specifier: ^4.2.2
         version: 4.2.2
@@ -597,6 +600,14 @@ packages:
 
   '@navikt/ds-tokens@8.20.1':
     resolution: {integrity: sha512-CXmAkJN345eqr5HywMdfcXd7tNgKu4vdpvGAM4he4DVoQkqrLc3bRS3w8KvH8nAl+CqCsEIVL/LYsnZmvIr/Pw==, tarball: https://npm.pkg.github.com/download/@navikt/ds-tokens/8.20.1/9add0e80e76b8b23f0b14dcb294d2d6fa42f302f}
+
+  '@navikt/lumi-survey@2.6.0':
+    resolution: {integrity: sha512-47rfHwianmeaPjgEZEXK1zvI39ufFcFcIZiNVscsnibjjzEFvVy0KBPhf0OfhyxMQF24SuOSlNlj2fKq4odubQ==, tarball: https://npm.pkg.github.com/download/@navikt/lumi-survey/2.6.0/8586c80e14ee292cf7d53854fd59e0deee89ef02}
+    peerDependencies:
+      '@navikt/ds-css': '>=8'
+      '@navikt/ds-react': '>=8'
+      react: '>=18'
+      react-dom: '>=18'
 
   '@navikt/oasis@4.2.2':
     resolution: {integrity: sha512-EVMsF8uKbLPNRWuPfH1IKVJhqtibFzSTSyNkzj5mTCVMZV2QPS5W3uYMD4r0rXsmLx7nv0HnLovDphb3AFEjvw==, tarball: https://npm.pkg.github.com/download/@navikt/oasis/4.2.2/3c43e1e89bb2d46646a9a2aaf27972a024377a6f}
@@ -3765,6 +3776,14 @@ snapshots:
   '@navikt/ds-tailwind@8.20.1': {}
 
   '@navikt/ds-tokens@8.20.1': {}
+
+  '@navikt/lumi-survey@2.6.0(@navikt/ds-css@8.20.1)(@navikt/ds-react@8.20.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@navikt/aksel-icons': 8.20.1
+      '@navikt/ds-css': 8.20.1
+      '@navikt/ds-react': 8.20.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   '@navikt/oasis@4.2.2':
     dependencies:
