@@ -41,6 +41,7 @@ export default [
   route(RouteConfig.API.OPPGAVEKODEVERK, "saker/handlinger/oppgavekodeverk.api.ts"),
   route(RouteConfig.API.VARSLER_ULESTE, "varsler/uleste.api.ts"),
   route(RouteConfig.API.MARKER_VARSEL_LEST, "varsler/marker-lest.api.ts"),
+  route(RouteConfig.API.LUMI_FEEDBACK, "tilbakemelding/feedback.api.ts"),
 
   // Well-known routes
   route(RouteConfig.WELL_KNOWN.SECURITY_TXT, "sikkerhet/well-known/api.ts"),

@@ -4,7 +4,7 @@ import { FeatureFlagg } from "./featureflagg";
 /**
  * Henter alle påskrudde feature-flagg
  */
-function useAlleFeatureFlagg(): Record<FeatureFlagg, boolean> {
+export function useAlleFeatureFlagg(): Record<FeatureFlagg, boolean> {
   const { loaderData } = unstable_useRoute("root");
   if (!loaderData?.featureFlagg) {
     throw new Error("Feature flagg ikke funnet i root-loader dataen.");
