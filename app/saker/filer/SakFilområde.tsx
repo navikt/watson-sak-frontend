@@ -141,6 +141,7 @@ export function SakFilområde({
   const synligeDokumenter = dokumenter.filter(
     (dokument) => dokument.id !== migreringsnotatEksempel?.id,
   );
+  const synligeFiler = filer.filter((fil) => !fil.lastetOppFraDokument);
   const alleMapper = flatMappeliste(byggFilTre(mapper, synligeDokumenter, filer)).map((m) => m.sti);
 
   const [klientfeil, settKlientfeil] = useState<string | null>(null);
@@ -269,7 +270,7 @@ export function SakFilområde({
           <FilTre
             mapper={mapper}
             dokumenter={synligeDokumenter}
-            filer={filer}
+            filer={synligeFiler}
             sakId={sakId}
             redigerbar={redigerbar}
             kanEndreMapper={kanLasteOppFiler}

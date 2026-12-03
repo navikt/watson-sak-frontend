@@ -270,7 +270,7 @@ export function DokumentEditor({
       settLasterOppBilde(false);
       if (feilmelding) settBildeFeil(feilmelding);
       if (minstEnLyktes) {
-        // Sørger for at f.eks. vedleggslisten på siden viser bildet uten manuell oppdatering.
+        // Oppdaterer dataene etter opplasting, selv om bildet ikke vises i vedleggslisten.
         void revalidator.revalidate();
       }
       return feilmelding === null;

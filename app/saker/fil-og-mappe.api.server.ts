@@ -28,6 +28,7 @@ const filResponseSchema = z.object({
   arkivertFraDokumentId: z.string().nullish(),
   arkivertFraFilId: z.string().nullish(),
   mappe: z.string().nullish(),
+  lastetOppFraDokument: z.boolean().optional(),
 });
 
 export async function hentFiler(token: string, sakId: string): Promise<FilResponse[]> {
@@ -41,9 +42,17 @@ export async function hentFiler(token: string, sakId: string): Promise<FilRespon
   return parseEllerKastFeil(z.array(filResponseSchema), await respons.json(), "hentFiler");
 }
 
-export async function lastOppFil(token: string, sakId: string, fil: File): Promise<FilResponse> {
+export async function lastOppFil(
+  token: string,
+  sakId: string,
+  fil: File,
+  lastetOppFraDokument = false,
+): Promise<FilResponse> {
   const formData = new FormData();
   formData.append("fil", fil);
+  if (lastetOppFraDokument) {
+    formData.append("lastetOppFraDokument", "true");
+  }
   const respons = await fetch(apiUrl(byggSti`/api/v1/kontrollsaker/${sakId}/filer`), {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
