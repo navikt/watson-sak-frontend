@@ -1,26 +1,13 @@
-import { z } from "zod";
 import { BACKEND_API_URL } from "~/config/env.server";
 import { logger } from "~/logging/logging";
+import {
+  BrukerAktivitetSchema,
+  INGEN_BRUKERAKTIVITET,
+  MOCK_BRUKERAKTIVITET,
+  type BrukerAktivitet,
+} from "./aktivitet";
 
-export const BrukerAktivitetSchema = z.object({
-  harEgneSaker: z.boolean(),
-  harOpprettetSak: z.boolean(),
-  harFlyttetSak: z.boolean(),
-});
-
-export type BrukerAktivitet = z.infer<typeof BrukerAktivitetSchema>;
-
-export const INGEN_BRUKERAKTIVITET: BrukerAktivitet = {
-  harEgneSaker: false,
-  harOpprettetSak: false,
-  harFlyttetSak: false,
-};
-
-export const MOCK_BRUKERAKTIVITET: BrukerAktivitet = {
-  harEgneSaker: true,
-  harOpprettetSak: true,
-  harFlyttetSak: true,
-};
+export { INGEN_BRUKERAKTIVITET, MOCK_BRUKERAKTIVITET, type BrukerAktivitet };
 
 const AKTIVITET_TIMEOUT_MS = 3_000;
 

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 @import "@navikt/ds-css" layer(components);
+@import "@navikt/lumi-survey/styles.css" layer(components);
 
 @config '../tailwind.config.cjs';
 

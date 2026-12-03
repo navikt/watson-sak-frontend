@@ -41,11 +41,11 @@ export default function PersonvernSide() {
           Brukerundersøkelser (Lumi)
         </Heading>
         <BodyLong spacing>
-          Frivillige brukerundersøkelser i Watson Sak gjennomføres med Navs interne verktøy Lumi for
-          å samle tilbakemeldinger og forbedre løsningen.
+          Vi bruker Navs interne verktøy Lumi til frivillige brukerundersøkelser i Watson Sak.
+          Tilbakemeldingene bruker vi til å forbedre løsningen.
         </BodyLong>
         <BodyLong spacing>
-          Svarene lagres uten navn eller NAV-ident, og slettes automatisk etter tolv måneder.
+          Vi lagrer svarene uten navn og Nav-ident, og sletter dem automatisk etter tolv måneder.
         </BodyLong>
         <BodyLong spacing>
           Ikke skriv personopplysninger eller opplysninger som kan identifisere en sak eller en
@@ -60,8 +60,8 @@ export default function PersonvernSide() {
           cookien lagres i opptil et år, gitt at du velger et tema eksplisitt.
         </BodyLong>
         <BodyLong spacing>
-          Nettleserens lokale lagring (<code>localStorage</code>) brukes til å huske om du har svart
-          på eller lukket en brukerundersøkelse, slik at den ikke vises på nytt.
+          Vi bruker nettleserens lokale lagring (<code>localStorage</code>) til å huske om du har
+          svart på eller lukket en brukerundersøkelse, slik at den ikke vises på nytt.
         </BodyLong>
         <Heading level="2" size="medium" spacing>
           Spørsmål?

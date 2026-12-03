@@ -12,6 +12,12 @@ import { logger } from "~/logging/logging";
 import { parsePreferences, preferencesCookie } from "~/preferanser/PreferencesCookie";
 import { hentKodeverk, type Kodeverk } from "~/saker/api.server";
 import { mockKodeverk } from "~/testing/mock-store/kodeverk.server";
+import {
+  hentBrukerAktivitet,
+  INGEN_BRUKERAKTIVITET,
+  MOCK_BRUKERAKTIVITET,
+} from "~/tilbakemelding/aktivitet.server";
+import { harAktivUndersokelseFlagg } from "~/tilbakemelding/undersokelser";
 
 async function hentKodeverkMedFallback(token: string): Promise<Kodeverk> {
   try {
@@ -53,16 +59,33 @@ export async function rootLoader({ request }: LoaderFunctionArgs) {
   const oboToken = skalBrukeMockdata ? null : await getBackendOboToken(request).catch(() => null);
   const user = await hentInnloggetBruker({ request, oboToken });
   const cookieHeader = request.headers.get("Cookie");
-  const [featureFlagg, statusmelding, preferencesCookieValue, kodeverk] = await Promise.all([
-    medFallback(() => hentAlleFeatureFlagg(user.navIdent), alleFlaggAv, request),
-    medFallback(() => hentStatusmeldingFeatureFlagg(), false as const, request),
-    preferencesCookie.parse(cookieHeader),
-    oboToken ? hentKodeverkMedFallback(oboToken) : Promise.resolve(mockKodeverk),
-  ]);
+  const featureFlaggPromise = medFallback(
+    () => hentAlleFeatureFlagg(user.navIdent),
+    alleFlaggAv,
+    request,
+  );
+  const brukerAktivitetPromise = featureFlaggPromise.then((flagg) => {
+    if (!harAktivUndersokelseFlagg(flagg)) {
+      return INGEN_BRUKERAKTIVITET;
+    }
+    if (skalBrukeMockdata) {
+      return MOCK_BRUKERAKTIVITET;
+    }
+    return oboToken ? hentBrukerAktivitet(oboToken) : INGEN_BRUKERAKTIVITET;
+  });
+  const [featureFlagg, brukerAktivitet, statusmelding, preferencesCookieValue, kodeverk] =
+    await Promise.all([
+      featureFlaggPromise,
+      brukerAktivitetPromise,
+      medFallback(() => hentStatusmeldingFeatureFlagg(), false as const, request),
+      preferencesCookie.parse(cookieHeader),
+      oboToken ? hentKodeverkMedFallback(oboToken) : Promise.resolve(mockKodeverk),
+    ]);
   const initialPreferences = parsePreferences(preferencesCookieValue);
   return {
     user,
     kodeverk,
+    brukerAktivitet,
     initialPreferences,
     envs: {
       isProd,
