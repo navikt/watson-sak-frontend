@@ -10,6 +10,9 @@ const state = vi.hoisted(() => ({
   legacyKilde: null as string | null,
   featureFlags: {} as Record<string, boolean>,
   kanOppretteSak: true,
+  fnr: null as string | null,
+  søktMedHistoriskIdent: false,
+  personSubmit: vi.fn(),
 }));
 vi.mock("~/miljø/useMiljø", () => ({ useMiljø: () => state.miljø }));
 vi.mock("~/kodeverk/useKodeverk", () => ({ useKodeverk: () => mockKodeverk }));
@@ -36,8 +39,9 @@ vi.mock("react-router", async (importOriginal) => {
           kanOppretteSak: state.kanOppretteSak,
         },
         eksisterendeSaker: [],
+        søktMedHistoriskIdent: state.søktMedHistoriskIdent,
       },
-      submit: vi.fn(),
+      submit: state.personSubmit,
     }),
   };
 });
@@ -48,7 +52,11 @@ function renderSide() {
       {
         path: "/registrer-sak",
         Component: OpprettSakSide,
-        loader: () => ({ fnr: null, legacyPid: state.legacyPid, legacyKilde: state.legacyKilde }),
+        loader: () => ({
+          fnr: state.fnr,
+          legacyPid: state.legacyPid,
+          legacyKilde: state.legacyKilde,
+        }),
       },
     ],
     { initialEntries: ["/registrer-sak"] },
@@ -63,6 +71,9 @@ describe("Notat i Opprett sak", () => {
     state.legacyKilde = null;
     state.featureFlags = {};
     state.kanOppretteSak = true;
+    state.fnr = null;
+    state.søktMedHistoriskIdent = false;
+    state.personSubmit.mockClear();
   });
 
   it.each(["local-mock", "local-backend"])(
@@ -98,6 +109,40 @@ describe("Notat i Opprett sak", () => {
     expect(screen.queryByRole("heading", { name: "Filer fra S-området" })).toBeNull();
     expect(screen.getByText("Last opp dokumenter")).not.toBeNull();
   });
+
+  it.each(["10987654321", "41987654321"])(
+    "Access-kandidat med historisk nummer %s viser varsel og bruker gjeldende nummer",
+    async (historiskIdent) => {
+      state.fnr = historiskIdent;
+      state.søktMedHistoriskIdent = true;
+      state.legacyPid = "100245";
+      state.legacyKilde = "UTREDNING";
+      const { container } = renderSide();
+
+      expect(
+        await screen.findByText(/Fødsels- eller d-nummeret du søkte med er historisk/),
+      ).not.toBeNull();
+      expect(screen.getByText(/PID: 100245/)).not.toBeNull();
+      const opprettForm = screen.getByRole("form", {
+        name: "Grunnleggende saksinformasjon",
+      }) as HTMLFormElement;
+      const formData = new FormData(opprettForm);
+      expect(formData.get("personIdent")).toBe("11111111111");
+      expect(formData.get("legacyPid")).toBe("100245");
+      expect(formData.get("legacyKilde")).toBe("UTREDNING");
+      expect(state.personSubmit).toHaveBeenCalled();
+      const [oppslagData] = state.personSubmit.mock.calls[0] as [FormData];
+      expect(oppslagData.get("fnr")).toBe(historiskIdent);
+      expect(oppslagData.get("legacyPid")).toBe("100245");
+      expect(oppslagData.get("legacyKilde")).toBe("UTREDNING");
+      const søkeForm = container.querySelector<HTMLFormElement>(
+        'form[aria-label="Søk etter person"]',
+      );
+      if (!søkeForm) throw new Error("Mangler søkeskjema");
+      expect(new FormData(søkeForm).get("legacyPid")).toBe("100245");
+      expect(new FormData(søkeForm).get("legacyKilde")).toBe("UTREDNING");
+    },
+  );
 
   it("viser ikke Notat for vanlige saker", async () => {
     renderSide();
