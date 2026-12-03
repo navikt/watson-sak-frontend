@@ -189,6 +189,24 @@ describe("SakFilområde", () => {
     expect(screen.getByText("rapport.pdf")).toBeDefined();
   });
 
+  it("skjuler filer som er lastet opp fra dokument, men viser andre filer", () => {
+    const filer: FilResponse[] = [
+      {
+        ...mockFiler[0],
+        id: "fil-dokument",
+        filnavn: "dokumentbilde.png",
+        lastetOppFraDokument: true,
+      },
+      { ...mockFiler[0], id: "fil-uten-markering", filnavn: "uten-markering.pdf" },
+      { ...mockFiler[0], id: "fil-false", filnavn: "false.pdf", lastetOppFraDokument: false },
+    ];
+    renderOmråde({ dokumenter: [], filer, sakId: "ABC-123", steg: "UTREDNING" });
+
+    expect(screen.queryByText("dokumentbilde.png")).toBeNull();
+    expect(screen.getByText("uten-markering.pdf")).toBeDefined();
+    expect(screen.getByText("false.pdf")).toBeDefined();
+  });
+
   it("viser 'Opprett dokument'-knapp når redigerbar er true", () => {
     renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123", steg: "UTREDNING" });
     expect(screen.getByText("Opprett dokument")).toBeDefined();
@@ -202,6 +220,21 @@ describe("SakFilområde", () => {
   it("viser tomtilstand når det ikke er noen dokumenter eller filer", () => {
     renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123", steg: "UTREDNING" });
     expect(screen.getByText("Ingen dokumenter eller filer ennå")).toBeDefined();
+  });
+
+  it("viser tomtilstand når alle filer er lastet opp fra dokument", () => {
+    const filer: FilResponse[] = [
+      {
+        ...mockFiler[0],
+        id: "fil-dokument",
+        filnavn: "dokumentbilde.png",
+        lastetOppFraDokument: true,
+      },
+    ];
+    renderOmråde({ dokumenter: [], filer, sakId: "ABC-123", steg: "UTREDNING" });
+
+    expect(screen.getByText("Ingen dokumenter eller filer ennå")).toBeDefined();
+    expect(screen.queryByText("dokumentbilde.png")).toBeNull();
   });
 
   it("skjuler 'Opprett dokument'- og 'Last opp filer'-knapp når redigerbar er false", () => {
