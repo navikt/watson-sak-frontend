@@ -40,5 +40,6 @@ export const RouteConfig = {
     VARSLER_ULESTE: "/api/varsler/uleste",
     MARKER_VARSEL_LEST: "/api/varsler/lest",
     PDF_FORHÅNDSVISNING: "/api/saker/:sakId/dokumenter/:docId/forhandsvisning",
+    LUMI_FEEDBACK: "/api/lumi/feedback",
   },
 };

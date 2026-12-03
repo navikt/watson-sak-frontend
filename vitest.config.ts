@@ -13,6 +13,7 @@ const trengerThreads = [
   "app/saker/filer/dokument/DokumentEditor.test.tsx",
   "app/saker/filer/dokument/DokumentEditor.kommentarer.test.tsx",
   "app/saker/filer/dokument/DokumentSide.render.test.tsx",
+  "app/tilbakemelding/feedback.api.test.ts",
 ];
 
 export default defineConfig({

@@ -10,5 +10,9 @@
   "ENVIRONMENT": "dev",
   "WATSON_ADMIN_API_URL": "http://watson-admin-api",
   "WATSON_SOK_URL": "https://watson-sok.intern.dev.nav.no",
-  "UNLEASH_ENVIRONMENT": "development"
+  "UNLEASH_ENVIRONMENT": "development",
+  "LUMI_APP_NAME": "lumi-submission-proxy",
+  "LUMI_API_HOST": "http://lumi-submission-proxy.team-esyfo",
+  "LUMI_AUDIENCE": "api://dev-gcp.team-esyfo.lumi-submission-proxy/.default",
+  "LUMI_FEEDBACK_PATH": "/api/azure/v1/feedback"
 }
