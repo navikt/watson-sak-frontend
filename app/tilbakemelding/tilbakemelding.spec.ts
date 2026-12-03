@@ -1,3 +1,4 @@
+// Testen forutsetter lokal mockmodus: local-* henter alle feature-flagg på, og MOCK_BRUKERAKTIVITET gir aktivitet.
 import { expect, test } from "@playwright/test";
 import { ventPåHydrering } from "~/test/vent-på-hydrering";
 
@@ -8,13 +9,14 @@ test.describe("Lumi-undersøkelse", () => {
   test("vises automatisk, kan åpnes fra innstillinger og husker avvisning", async ({ page }) => {
     await page.goto("/", { waitUntil: "networkidle" });
     await ventPåHydrering(page);
-    await expect(page.getByText(sporsmal)).toBeVisible();
+    const lumiPanel = page.locator("[aria-labelledby]").filter({ hasText: sporsmal });
+    await expect(lumiPanel).toBeVisible();
 
-    await page.getByRole("button", { name: "Lukk" }).last().click();
-    await expect(page.getByText(sporsmal)).not.toBeVisible();
+    await lumiPanel.getByRole("button", { name: "Lukk" }).click();
+    await expect(lumiPanel).not.toBeVisible();
     await page.reload({ waitUntil: "networkidle" });
     await ventPåHydrering(page);
-    await expect(page.getByText(sporsmal)).not.toBeVisible();
+    await expect(lumiPanel).not.toBeVisible();
 
     await page.getByRole("button", { name: "Innstillinger" }).click();
     const innstillinger = page.getByRole("dialog", { name: "Innstillinger" });
@@ -22,12 +24,13 @@ test.describe("Lumi-undersøkelse", () => {
     await expect(undersokelse).toBeVisible();
     await undersokelse.click();
     await expect(innstillinger).not.toBeVisible();
-    await expect(page.getByText(sporsmal)).toBeVisible();
+    await expect(lumiPanel).toBeVisible();
+    await expect(lumiPanel.locator(":focus")).toHaveCount(1);
 
     await page.goto("/saker/101", { waitUntil: "networkidle" });
     await ventPåHydrering(page);
     await expect(page.getByRole("heading", { name: /^Sak 101/ })).toBeVisible();
-    await expect(page.getByText(sporsmal)).not.toBeVisible();
+    await expect(lumiPanel).not.toBeVisible();
   });
 
   test("viser informasjon om Lumi på personvernsiden", async ({ page }) => {

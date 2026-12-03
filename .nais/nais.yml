@@ -88,3 +88,5 @@ spec:
       value: {{LUMI_AUDIENCE}}
     - name: LUMI_FEEDBACK_PATH
       value: {{LUMI_FEEDBACK_PATH}}
+    - name: APP_ORIGINS
+      value: {{APP_ORIGINS}}

@@ -185,3 +185,17 @@ describe("hjelpere for flagg, innstillinger og lagring", () => {
     expect(erUndersokelseAvvist(SURVEY_ID_PILOT, storage)).toBe(false);
   });
 });
+
+describe("kompatibilitet med @navikt/lumi-survey", () => {
+  it("bruker samme localStorage-nøkkel som LumiSurveyDock", async () => {
+    // Nøkkelen er ikke eksportert fra biblioteket. Feiler denne testen etter en oppgradering,
+    // må lumiLagringsnokkel oppdateres, ellers slutter gjenåpning fra innstillinger å virke.
+    const { readFile } = await import("node:fs/promises");
+    const { createRequire } = await import("node:module");
+    const require = createRequire(import.meta.url);
+    const bibliotek = await readFile(require.resolve("@navikt/lumi-survey"), "utf8");
+
+    expect(bibliotek).toContain("`lumi-dismissed-${surveyId}`");
+    expect(lumiLagringsnokkel("x")).toBe("lumi-dismissed-x");
+  });
+});

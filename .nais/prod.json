@@ -18,5 +18,6 @@
   "LUMI_APP_NAME": "lumi-api",
   "LUMI_API_HOST": "http://lumi-api.team-esyfo",
   "LUMI_AUDIENCE": "api://prod-gcp.team-esyfo.lumi-api/.default",
-  "LUMI_FEEDBACK_PATH": "/api/azure/v1/feedback"
+  "LUMI_FEEDBACK_PATH": "/api/azure/v1/feedback",
+  "APP_ORIGINS": "https://watson-sak.ansatt.nav.no,https://watson-sak.intern.nav.no"
 }

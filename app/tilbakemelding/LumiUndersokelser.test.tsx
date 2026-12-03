@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, unstable_useRoute } from "react-router";
+import { MemoryRouter, unstable_useRoute, useNavigate } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FeatureFlagg } from "~/feature-toggling/featureflagg";
 import { useAlleFeatureFlagg } from "~/feature-toggling/useFeatureFlagg";
+import { INGEN_BRUKERAKTIVITET } from "./aktivitet";
 import { lumiLagringsnokkel } from "./undersokelser";
 import { LumiUndersokelser } from "./LumiUndersokelser";
 import { TilbakemeldingProvider, useTilbakemelding } from "./TilbakemeldingContext";
@@ -45,11 +46,17 @@ function ApneUndersokelseKnapp() {
   return <button onClick={() => apneUndersokelse(surveyId)}>Åpne undersøkelsen</button>;
 }
 
+function NavigerTilSakKnapp() {
+  const navigate = useNavigate();
+  return <button onClick={() => navigate("/saker/456")}>Gå til saken</button>;
+}
+
 function renderKomponent(pathname = "/", medManuellApning = false) {
   return render(
     <MemoryRouter initialEntries={[pathname]}>
       <TilbakemeldingProvider>
         {medManuellApning && <ApneUndersokelseKnapp />}
+        <NavigerTilSakKnapp />
         <LumiUndersokelser />
       </TilbakemeldingProvider>
     </MemoryRouter>,
@@ -100,6 +107,22 @@ describe("LumiUndersokelser", () => {
     await waitFor(() => expect(screen.queryByTestId("lumi-undersokelse")).toBeNull());
   });
 
+  it("viser ikke undersøkelsen automatisk etter at den er avvist", async () => {
+    window.localStorage.setItem("lumi-dismissed-watson-sak-pilot", "avvist");
+    renderKomponent();
+
+    await waitFor(() => expect(screen.queryByTestId("lumi-undersokelse")).toBeNull());
+  });
+
+  it("viser ikke undersøkelsen automatisk uten brukeraktivitet", async () => {
+    (unstable_useRoute as ReturnType<typeof vi.fn>).mockReturnValue({
+      loaderData: { brukerAktivitet: INGEN_BRUKERAKTIVITET },
+    });
+    renderKomponent();
+
+    await waitFor(() => expect(screen.queryByTestId("lumi-undersokelse")).toBeNull());
+  });
+
   it("viser undersøkelsen manuelt på en enkeltsak selv om den tidligere var avvist", async () => {
     window.localStorage.setItem(lumiLagringsnokkel(surveyId), "avvist");
     renderKomponent("/saker/123", true);
@@ -108,5 +131,16 @@ describe("LumiUndersokelser", () => {
 
     expect((await screen.findByTestId("lumi-undersokelse")).textContent).toContain(surveyId);
     expect(window.localStorage.getItem(lumiLagringsnokkel(surveyId))).toBeNull();
+  });
+
+  it("lukker en manuelt åpnet undersøkelse når pathname endres", async () => {
+    renderKomponent("/saker/123", true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Åpne undersøkelsen" }));
+    await screen.findByTestId("lumi-undersokelse");
+
+    fireEvent.click(screen.getByRole("button", { name: "Gå til saken" }));
+
+    await waitFor(() => expect(screen.queryByTestId("lumi-undersokelse")).toBeNull());
   });
 });

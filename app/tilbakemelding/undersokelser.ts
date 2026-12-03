@@ -67,6 +67,13 @@ export function lumiLagringsnokkel(surveyId: string): string {
   return `lumi-dismissed-${surveyId}`;
 }
 
+export function finnRegistrertUndersokelse(
+  surveyId: string,
+  undersokelser: readonly RegistrertUndersokelse[] = REGISTRERTE_UNDERSOKELSER,
+): RegistrertUndersokelse | undefined {
+  return undersokelser.find((undersokelse) => undersokelse.surveyId === surveyId);
+}
+
 export function harAktivUndersokelseFlagg(
   featureFlagg: Partial<Record<FeatureFlagg, boolean>>,
   undersokelser: readonly RegistrertUndersokelse[] = REGISTRERTE_UNDERSOKELSER,

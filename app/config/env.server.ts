@@ -63,6 +63,9 @@ const envSchema = z
     LUMI_FEEDBACK_PATH: valgfriIkkeTomStreng(z.string().startsWith("/")).describe(
       "Sti for innsending av Lumi-tilbakemeldinger",
     ),
+    APP_ORIGINS: valgfriIkkeTomStreng(z.string()).describe(
+      "Kommaseparerte origins appen nås på (f.eks. https://watson-sak.intern.nav.no). Brukes til CSRF-sjekk.",
+    ),
     UNLEASH_SERVER_API_ENV: z
       .enum(["development", "production"])
       .describe("The environment of the Unleash instance")
@@ -87,7 +90,12 @@ const envSchema = z
   })
   .superRefine((verdier, ctx) => {
     if (verdier.ENVIRONMENT === "dev" || verdier.ENVIRONMENT === "prod") {
-      const lumiFelter = ["LUMI_API_HOST", "LUMI_AUDIENCE", "LUMI_FEEDBACK_PATH"] as const;
+      const lumiFelter = [
+        "LUMI_API_HOST",
+        "LUMI_AUDIENCE",
+        "LUMI_FEEDBACK_PATH",
+        "APP_ORIGINS",
+      ] as const;
       for (const felt of lumiFelter) {
         if (!verdier[felt]) {
           ctx.addIssue({
