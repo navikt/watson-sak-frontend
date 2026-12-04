@@ -202,7 +202,7 @@ function Kandidatliste({
                           <Button
                             type="button"
                             data-rad-handling
-                            variant="tertiary"
+                            variant="secondary"
                             size="small"
                             aria-label={`Marker PID ${k.legacyPid} som allerede flyttet`}
                             onClick={() => setMarkerAlleredeFlyttet(k)}
