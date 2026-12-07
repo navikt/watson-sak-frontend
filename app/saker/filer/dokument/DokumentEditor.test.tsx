@@ -1,4 +1,4 @@
-import { createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DokumentInnhold, FilResponse } from "~/saker/filer/typer";
@@ -46,6 +46,26 @@ function renderEditor(props: Partial<Parameters<typeof DokumentEditor>[0]> = {})
 function lagFil(navn: string, type: string): File {
   return new File(["data"], navn, { type });
 }
+
+function settSkjermbredde(erBred: boolean) {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: erBred,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+}
+
+afterEach(() => {
+  Reflect.deleteProperty(window, "matchMedia");
+});
 
 describe("DokumentEditor", () => {
   it("viser verktøylinje og innhold når redigerbar", async () => {
@@ -203,6 +223,66 @@ describe("DokumentEditor", () => {
 
     expect(await screen.findByText("Min overskrift")).toBeDefined();
     expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+
+  it("viser sidepanelet som skuff på smal skjerm, og åpner valgt panel fra menyen", async () => {
+    settSkjermbredde(false);
+    renderEditor();
+
+    await screen.findByText("Min overskrift");
+    await waitFor(() => {
+      expect(screen.queryByText("Dokumentliste")).toBeNull();
+      expect(
+        screen.queryByRole("separator", { name: "Endre bredde mellom editor og sidepanel" }),
+      ).toBeNull();
+    });
+
+    const sidepanelmeny = screen
+      .getAllByRole("button", { name: /Dokumenter/ })
+      .find((knapp) => knapp.getAttribute("aria-haspopup") !== "dialog");
+    if (!sidepanelmeny) throw new Error("Fant ikke menyen for sidepanelet");
+    fireEvent.click(sidepanelmeny);
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Variabler/ }));
+
+    expect(await screen.findByRole("dialog", { name: "Variabler" })).toBeDefined();
+    expect(screen.getByText("Navn")).toBeDefined();
+  });
+
+  it("lukker sidepanelskuffen med Escape og returnerer fokus til utløseren", async () => {
+    settSkjermbredde(false);
+    renderEditor();
+
+    await screen.findByText("Min overskrift");
+    await waitFor(() => expect(screen.queryByText("Dokumentliste")).toBeNull());
+    const utløser = screen
+      .getAllByRole("button", { name: /^Dokumenter$/ })
+      .find((knapp) => knapp.getAttribute("aria-haspopup") === "dialog");
+    if (!utløser) throw new Error("Fant ikke knappen som åpner sidepanelskuffen");
+    utløser.focus();
+    fireEvent.click(utløser);
+
+    const dialog = (await screen.findByRole("dialog", { name: "Dokumenter" })) as HTMLDialogElement;
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    fireEvent(dialog, new Event("cancel", { bubbles: false, cancelable: true }));
+    act(() => dialog.close());
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Dokumenter" })).toBeNull());
+    expect(document.activeElement).toBe(utløser);
+  });
+
+  it("beholder sidepanelet og skillelinjen inline på bred skjerm", async () => {
+    settSkjermbredde(true);
+    renderEditor();
+
+    expect(await screen.findByText("Dokumentliste")).toBeDefined();
+    expect(
+      screen.getByRole("separator", { name: "Endre bredde mellom editor og sidepanel" }),
+    ).toBeDefined();
+    expect(
+      screen
+        .queryAllByRole("button", { name: /^Dokumenter$/ })
+        .filter((knapp) => knapp.getAttribute("aria-haspopup") === "dialog"),
+    ).toHaveLength(0);
   });
 
   it("viser standardheaderen med statisk NAV-logo uten å laste opp et vedlegg", async () => {

@@ -18,6 +18,7 @@ import { antallUloste } from "./kommentarer/sortering";
 import type { Kommentarliste } from "./kommentarer/typer";
 import { useKommentarer } from "./kommentarer/useKommentarer";
 import { useKommentarforankring } from "./kommentarer/useKommentarforankring";
+import { Sidepanelskuff, useErMinst } from "~/layout/ResponsivtSidepanel";
 import {
   BildeOpplastingFeil,
   BILDE_FLYTT_MIMETYPE,
@@ -28,6 +29,7 @@ import {
 import {
   Sidepanel,
   SidepanelMeny,
+  SidepanelÅpneknapp,
   STANDARD_SIDEPANEL,
   type SidepanelValg,
 } from "./DokumentSidepanel";
@@ -102,6 +104,13 @@ const TOM_KOMMENTARLISTE: Kommentarliste = {
 // så sidepanelet starter smalere (25 %) for dem.
 const STANDARD_EDITORBREDDE_FORHÅNDSVISNING = 50;
 const STANDARD_EDITORBREDDE_ANNET = 75;
+const SIDEPANEL_TITLER: Record<SidepanelValg, string> = {
+  dokumenter: "Dokumenter",
+  variabler: "Variabler",
+  historikk: "Historikk",
+  kommentarer: "Kommentarer",
+  forhåndsvisning: "Forhåndsvisning",
+};
 
 export function DokumentEditor({
   startInnhold,
@@ -135,6 +144,10 @@ export function DokumentEditor({
   const [aktivtSidepanel, settAktivtSidepanel] = useState<SidepanelValg>(
     startSidepanel ?? STANDARD_SIDEPANEL,
   );
+  const erBredSkjerm = useErMinst(1280);
+  const [sidepanelskuffÅpen, settSidepanelskuffÅpen] = useState(false);
+  const sidepanelskuffFokusRef = useRef<HTMLElement | null>(null);
+  const sidepanelskuffVarÅpen = useRef(false);
   const erForhåndsvisningAktiv = aktivtSidepanel === "forhåndsvisning";
   const flateRef = useRef<HTMLDivElement>(null);
   const arkRef = useRef<HTMLDivElement>(null);
@@ -168,20 +181,47 @@ export function DokumentEditor({
   });
   const antallUløsteKommentarer = antallUloste(kommentarer.traader);
 
+  const velgSidepanel = useCallback(
+    (valg: SidepanelValg) => {
+      settAktivtSidepanel(valg);
+      if (!erBredSkjerm) {
+        if (!sidepanelskuffÅpen && document.activeElement instanceof HTMLElement) {
+          sidepanelskuffFokusRef.current = document.activeElement;
+        }
+        settSidepanelskuffÅpen(true);
+      }
+    },
+    [erBredSkjerm, sidepanelskuffÅpen],
+  );
+
+  const åpneSidepanelskuff = useCallback(() => {
+    if (document.activeElement instanceof HTMLElement) {
+      sidepanelskuffFokusRef.current = document.activeElement;
+    }
+    settSidepanelskuffÅpen(true);
+  }, []);
+
+  useEffect(() => {
+    if (sidepanelskuffÅpen) {
+      sidepanelskuffVarÅpen.current = true;
+    } else if (sidepanelskuffVarÅpen.current) {
+      sidepanelskuffVarÅpen.current = false;
+      sidepanelskuffFokusRef.current?.focus();
+    }
+  }, [sidepanelskuffÅpen]);
+
   /** Panelet skal alltid være synlig når man begynner å kommentere. */
   const åpneKommentarpanel = useCallback(
     (kilde: Parameters<typeof kommentarAnalytics.panelÅpnet>[0]) => {
-      settAktivtSidepanel((gjeldende) => {
-        if (gjeldende !== "kommentarer") kommentarAnalytics.panelÅpnet(kilde);
-        return "kommentarer";
-      });
+      if (aktivtSidepanel !== "kommentarer") kommentarAnalytics.panelÅpnet(kilde);
+      velgSidepanel("kommentarer");
     },
-    [],
+    [aktivtSidepanel, velgSidepanel],
   );
 
   useEffect(() => {
-    if (startSidepanel) settAktivtSidepanel(startSidepanel);
-  }, [startSidepanel]);
+    if (startSidepanel) velgSidepanel(startSidepanel);
+  }, [startSidepanel, velgSidepanel]);
 
   // Synkroniser dyplenker også når søkeparametrene endres på en allerede montert
   // dokumentrute. Editoren remountes ikke, så ulagrede dokumentendringer beholdes.
@@ -194,10 +234,10 @@ export function DokumentEditor({
     if (sistValgteDyplenke.current === startKommentartraadId) return;
     if (!kommentarer.traader.some((traad) => traad.id === startKommentartraadId)) return;
     sistValgteDyplenke.current = startKommentartraadId;
-    settAktivtSidepanel("kommentarer");
+    velgSidepanel("kommentarer");
     forankring.velgTraad(startKommentartraadId);
     kommentarAnalytics.ankernavigasjon("DOCUMENT", "til_traad");
-  }, [forankring, kommentarer.traader, startKommentartraadId]);
+  }, [forankring, kommentarer.traader, startKommentartraadId, velgSidepanel]);
 
   // Cmd/Ctrl + Shift + M kommenterer markeringen, eller blokken skrivemerket står i.
   const håndterSnarvei = forankring.håndterSnarvei;
@@ -453,6 +493,35 @@ export function DokumentEditor({
     [oppdaterEditorbredde],
   );
 
+  const sidepanel = (
+    <Sidepanel
+      aktivt={aktivtSidepanel}
+      dokumentliste={dokumentliste}
+      variabelInnhold={<VariabelListe onSettInn={settInnVariabel} disabled={!redigerbar} />}
+      historikkInnhold={historikkInnhold ?? null}
+      kommentarInnhold={
+        <KommentarPanel
+          traader={kommentarer.traader}
+          treffPerTraad={forankring.treffPerTraad}
+          aktivTraadId={forankring.aktivTraadId}
+          kanKommentere={kanKommentere}
+          arkivert={arkivert}
+          innlastingFeilet={kommentarinnlastingFeilet}
+          onLastPåNytt={onLastKommentarerPåNytt}
+          sender={kommentarer.sender}
+          utkast={forankring.utkast}
+          handlinger={kommentarer}
+          onStartGenereltUtkast={() => forankring.startGenereltUtkast("panel")}
+          onAvbrytUtkast={forankring.avbrytUtkast}
+          onVelgTraad={forankring.velgTraad}
+          onGåTilAnker={forankring.gåTilAnker}
+        />
+      }
+      forhåndsvisningInnhold={erForhåndsvisningAktiv ? renderForhåndsvisning?.() : undefined}
+      lagreStatus={lagreStatus}
+    />
+  );
+
   return (
     <VariabelVerdierProvider
       verdier={variabelVerdier}
@@ -486,7 +555,10 @@ export function DokumentEditor({
                 <Verktøylinje
                   onFormater={(format) => sporHendelse("dokument formatert", { format })}
                   aktivtSidepanel={aktivtSidepanel}
-                  onVelgSidepanel={settAktivtSidepanel}
+                  onVelgSidepanel={velgSidepanel}
+                  erBredSkjerm={erBredSkjerm}
+                  sidepanelskuffÅpen={sidepanelskuffÅpen}
+                  onÅpneSidepanel={åpneSidepanelskuff}
                   antallKommentarer={antallUløsteKommentarer}
                   lasterOppBilde={lasterOppBilde}
                   onÅpneBildeModal={() => settBildeModalÅpen(true)}
@@ -501,10 +573,17 @@ export function DokumentEditor({
             ) : (
               // Uten skrivetilgang finnes ingen verktøylinje, men man skal likevel
               // kunne bytte sidepanel – blant annet for å lese og skrive kommentarer.
-              <div className="flex justify-end px-[var(--ax-space-16)] lg:px-[var(--ax-space-24)]">
+              <div className="flex justify-end gap-[var(--ax-space-8)] px-[var(--ax-space-16)] lg:px-[var(--ax-space-24)]">
+                {!erBredSkjerm && (
+                  <SidepanelÅpneknapp
+                    aktivt={aktivtSidepanel}
+                    åpen={sidepanelskuffÅpen}
+                    onClick={åpneSidepanelskuff}
+                  />
+                )}
                 <SidepanelMeny
                   aktivt={aktivtSidepanel}
-                  onVelg={settAktivtSidepanel}
+                  onVelg={velgSidepanel}
                   antallKommentarer={antallUløsteKommentarer}
                 />
               </div>
@@ -513,7 +592,7 @@ export function DokumentEditor({
         Raden går helt ut til kantene fordi ruta har bedt layouten om full bredde. */}
             <div
               ref={delingsflateRef}
-              className="flex min-h-0 flex-1 flex-col lg:flex-row lg:items-stretch"
+              className="flex min-h-0 flex-1 flex-col xl:flex-row xl:items-stretch"
               style={{ "--editor-bredde": `${editorBredde}%` } as CSSProperties}
             >
               <div
@@ -524,7 +603,7 @@ export function DokumentEditor({
                   "relative ml-[var(--ax-space-16)] flex min-w-0 flex-1 justify-center overflow-y-auto rounded-lg " +
                   "bg-ax-bg-neutral-moderate px-[var(--ax-space-16)] py-[var(--ax-space-32)] " +
                   "lg:ml-[var(--ax-space-24)] lg:px-[var(--ax-space-48)] " +
-                  "lg:shrink-0 lg:flex-none lg:basis-[var(--editor-bredde)]"
+                  "xl:shrink-0 xl:flex-none xl:basis-[var(--editor-bredde)]"
                 }
                 onMouseOver={
                   kanKommentere
@@ -598,63 +677,48 @@ export function DokumentEditor({
                 />
               </div>
 
-              <div
-                role="separator"
-                aria-label="Endre bredde mellom editor og sidepanel"
-                aria-orientation="vertical"
-                aria-valuemin={MINSTE_EDITORBREDDE}
-                aria-valuemax={STØRSTE_EDITORBREDDE}
-                aria-valuenow={editorBredde}
-                aria-valuetext={`Editoren bruker ${editorBredde} prosent av arbeidsflaten`}
-                tabIndex={0}
-                className="group hidden shrink-0 cursor-col-resize touch-none items-center justify-center px-1 bg-ax-bg-default focus:outline-none lg:flex"
-                onKeyDown={håndterSkillelinjeTastatur}
-                onPointerDown={håndterSkillelinjePekerNed}
-                onPointerMove={håndterSkillelinjePekerFlytt}
-                onPointerUp={(event) => event.currentTarget.releasePointerCapture(event.pointerId)}
-              >
-                {/* Vertikalt dratthåndtak – tre punkter, slik man kjenner igjen fra
-              resizable paneler. Rent dekorativt; selve interaksjonen er på forelderen. */}
-                <span
-                  aria-hidden
-                  className="flex flex-col gap-[3px] rounded-full bg-ax-bg-neutral-moderate px-[1px] py-[6px] group-hover:bg-ax-bg-accent-moderate group-focus:bg-ax-bg-accent-moderate"
+              {erBredSkjerm && (
+                <div
+                  role="separator"
+                  aria-label="Endre bredde mellom editor og sidepanel"
+                  aria-orientation="vertical"
+                  aria-valuemin={MINSTE_EDITORBREDDE}
+                  aria-valuemax={STØRSTE_EDITORBREDDE}
+                  aria-valuenow={editorBredde}
+                  aria-valuetext={`Editoren bruker ${editorBredde} prosent av arbeidsflaten`}
+                  tabIndex={0}
+                  className="group hidden shrink-0 cursor-col-resize touch-none items-center justify-center px-1 bg-ax-bg-default focus:outline-none xl:flex"
+                  onKeyDown={håndterSkillelinjeTastatur}
+                  onPointerDown={håndterSkillelinjePekerNed}
+                  onPointerMove={håndterSkillelinjePekerFlytt}
+                  onPointerUp={(event) =>
+                    event.currentTarget.releasePointerCapture(event.pointerId)
+                  }
                 >
-                  <span className="h-1 w-1 rounded-full bg-ax-icon-neutral group-hover:bg-ax-icon-accent group-focus:bg-ax-icon-accent" />
-                  <span className="h-1 w-1 rounded-full bg-ax-icon-neutral group-hover:bg-ax-icon-accent group-focus:bg-ax-icon-accent" />
-                  <span className="h-1 w-1 rounded-full bg-ax-icon-neutral group-hover:bg-ax-icon-accent group-focus:bg-ax-icon-accent" />
-                </span>
-              </div>
+                  {/* Vertikalt dratthåndtak – tre punkter, slik man kjenner igjen fra
+              resizable paneler. Rent dekorativt; selve interaksjonen er på forelderen. */}
+                  <span
+                    aria-hidden
+                    className="flex flex-col gap-[3px] rounded-full bg-ax-bg-neutral-moderate px-[1px] py-[6px] group-hover:bg-ax-bg-accent-moderate group-focus:bg-ax-bg-accent-moderate"
+                  >
+                    <span className="h-1 w-1 rounded-full bg-ax-icon-neutral group-hover:bg-ax-icon-accent group-focus:bg-ax-icon-accent" />
+                    <span className="h-1 w-1 rounded-full bg-ax-icon-neutral group-hover:bg-ax-icon-accent group-focus:bg-ax-icon-accent" />
+                    <span className="h-1 w-1 rounded-full bg-ax-icon-neutral group-hover:bg-ax-icon-accent group-focus:bg-ax-icon-accent" />
+                  </span>
+                </div>
+              )}
 
-              <Sidepanel
-                aktivt={aktivtSidepanel}
-                dokumentliste={dokumentliste}
-                variabelInnhold={
-                  <VariabelListe onSettInn={settInnVariabel} disabled={!redigerbar} />
-                }
-                historikkInnhold={historikkInnhold ?? null}
-                kommentarInnhold={
-                  <KommentarPanel
-                    traader={kommentarer.traader}
-                    treffPerTraad={forankring.treffPerTraad}
-                    aktivTraadId={forankring.aktivTraadId}
-                    kanKommentere={kanKommentere}
-                    arkivert={arkivert}
-                    innlastingFeilet={kommentarinnlastingFeilet}
-                    onLastPåNytt={onLastKommentarerPåNytt}
-                    sender={kommentarer.sender}
-                    utkast={forankring.utkast}
-                    handlinger={kommentarer}
-                    onStartGenereltUtkast={() => forankring.startGenereltUtkast("panel")}
-                    onAvbrytUtkast={forankring.avbrytUtkast}
-                    onVelgTraad={forankring.velgTraad}
-                    onGåTilAnker={forankring.gåTilAnker}
-                  />
-                }
-                forhåndsvisningInnhold={
-                  erForhåndsvisningAktiv ? renderForhåndsvisning?.() : undefined
-                }
-                lagreStatus={lagreStatus}
-              />
+              {erBredSkjerm ? (
+                sidepanel
+              ) : (
+                <Sidepanelskuff
+                  tittel={SIDEPANEL_TITLER[aktivtSidepanel]}
+                  åpen={sidepanelskuffÅpen}
+                  onLukk={() => settSidepanelskuffÅpen(false)}
+                >
+                  {sidepanel}
+                </Sidepanelskuff>
+              )}
             </div>
           </div>
           <SettInnBildeModal
