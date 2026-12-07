@@ -39,6 +39,7 @@ import { Filtre } from "./Filtre";
 import { ANSVARLIG_MEG, parseAlderOgAnsvarlig } from "./aldersfilter";
 import { parseStatusfilter, STATUSFILTER_VALG, tilBackendStatusfilter } from "./statusfilter";
 import { hentParEllerUtilgjengelig } from "~/utils/backend-utilgjengelig.server";
+import { ResponsivtSidepanel } from "~/layout/ResponsivtSidepanel";
 
 const STANDARD_KOLONNE = STANDARD_SAKSSORTERING.kolonne;
 const STANDARD_RETNING = STANDARD_SAKSSORTERING.retning;
@@ -200,7 +201,7 @@ export default function AlleSakerSide() {
 
   // Ingen av disse filterparametrene er satt i utgangspunktet — dukker en av dem
   // opp, er det brukeren som har filtrert ned utvalget.
-  const harAktiveFiltre = [
+  const filterParametere = [
     "enhet",
     "saksbehandler",
     "kategori",
@@ -210,7 +211,13 @@ export default function AlleSakerSide() {
     "status",
     "aldersvarsel",
     "ansvarlig",
-  ].some((nøkkel) => searchParams.getAll(nøkkel).some((verdi) => verdi.trim() !== ""));
+  ];
+  const antallAktiveFiltre = filterParametere.reduce(
+    (antall, nøkkel) =>
+      antall + searchParams.getAll(nøkkel).filter((verdi) => verdi.trim() !== "").length,
+    0,
+  );
+  const harAktiveFiltre = antallAktiveFiltre > 0;
   const tomTekst = harAktiveFiltre ? "Endre filtrering for å finne saker" : "Ingen saker funnet.";
 
   function gåTilSide(side: number) {
@@ -251,6 +258,30 @@ export default function AlleSakerSide() {
         ) : (
           <section aria-label="Saker">
             <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:gap-8">
+              <ResponsivtSidepanel
+                tittel="Filtrer saker"
+                knappetekst="Filtre"
+                antallAktive={antallAktiveFiltre}
+                inlineElement="aside"
+                aria-label="Filtrer saker"
+                className="xl:order-last xl:w-56 xl:shrink-0"
+              >
+                <Filtre
+                  alternativer={{
+                    ...filterAlternativer,
+                    enhet: enhetAlternativer,
+                    kategori: kategoriAlternativer,
+                    misbrukstype: misbrukstypeAlternativer,
+                    merking: merker,
+                    steg: [...ALLE_STEG, "AVSLUTTET" as const].map((s) => ({
+                      label: formaterSteg(s),
+                      value: s,
+                    })),
+                    status: STATUSFILTER_VALG,
+                  }}
+                />
+              </ResponsivtSidepanel>
+
               <div className="min-w-0 flex-1 xl:order-first">
                 <AntallTreffEtikett antall={totalAntall} />
                 <div className="overflow-x-auto [&_table]:w-full">
@@ -281,23 +312,6 @@ export default function AlleSakerSide() {
                   </HStack>
                 )}
               </div>
-
-              <aside aria-label="Filtrer saker" className="xl:order-last xl:w-56 xl:shrink-0">
-                <Filtre
-                  alternativer={{
-                    ...filterAlternativer,
-                    enhet: enhetAlternativer,
-                    kategori: kategoriAlternativer,
-                    misbrukstype: misbrukstypeAlternativer,
-                    merking: merker,
-                    steg: [...ALLE_STEG, "AVSLUTTET" as const].map((s) => ({
-                      label: formaterSteg(s),
-                      value: s,
-                    })),
-                    status: STATUSFILTER_VALG,
-                  }}
-                />
-              </aside>
             </div>
           </section>
         )}

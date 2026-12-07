@@ -11,6 +11,7 @@ import { Saksliste } from "~/saker/saksliste/Saksliste";
 import { SORTERBARE_SAKSKOLONNER, standardRetningForKolonne } from "~/saker/saksliste/oppsett";
 import type { KontrollsakStatus, KontrollsakSteg } from "~/saker/types.backend";
 import type { Sorteringsretning } from "~/alle-saker/saker-utils";
+import { ResponsivtSidepanel } from "~/layout/ResponsivtSidepanel";
 
 type Fane = "mine" | "delt";
 type Sorteringskolonne = "saksid" | "kategori" | "steg" | "status" | "opprettet" | "oppdatert";
@@ -69,6 +70,7 @@ export function MineSakerInnhold({
 }: Props) {
   const [searchParams, setSearchParams] = useSearchParams();
   const harAktiveFiltre = aktivtFilter.steg.length > 0 || aktivtFilter.status.length > 0;
+  const antallAktiveFiltre = aktivtFilter.steg.length + aktivtFilter.status.length;
   const tomTekst = harAktiveFiltre
     ? "Endre filtrering for å finne saker"
     : aktivFane === "delt"
@@ -148,6 +150,32 @@ export function MineSakerInnhold({
 
     return (
       <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:gap-8">
+        <ResponsivtSidepanel
+          tittel="Filtrer saker"
+          knappetekst="Filtre"
+          antallAktive={antallAktiveFiltre}
+          role="group"
+          aria-label="Filtrer saker"
+          className="xl:order-last xl:w-56 xl:shrink-0"
+        >
+          <Filterpanel>
+            <ChipsFiltergruppe
+              tittel="Steg"
+              alternativer={filterAlternativer.steg}
+              valgteVerdier={aktivtFilter.steg}
+              onToggle={(verdi) => toggleFilter("steg", verdi)}
+              size="small"
+            />
+            <ChipsFiltergruppe
+              tittel="Status"
+              alternativer={filterAlternativer.status}
+              valgteVerdier={aktivtFilter.status}
+              onToggle={(verdi) => toggleFilter("status", verdi)}
+              size="small"
+            />
+          </Filterpanel>
+        </ResponsivtSidepanel>
+
         <div className="min-w-0 flex-1 xl:order-first">
           <AntallTreffEtikett antall={totalAntall} />
           <div className="overflow-x-auto [&_table]:w-full">
@@ -179,25 +207,6 @@ export function MineSakerInnhold({
               />
             </HStack>
           )}
-        </div>
-
-        <div role="group" aria-label="Filtrer saker" className="xl:order-last xl:w-56 xl:shrink-0">
-          <Filterpanel>
-            <ChipsFiltergruppe
-              tittel="Steg"
-              alternativer={filterAlternativer.steg}
-              valgteVerdier={aktivtFilter.steg}
-              onToggle={(verdi) => toggleFilter("steg", verdi)}
-              size="small"
-            />
-            <ChipsFiltergruppe
-              tittel="Status"
-              alternativer={filterAlternativer.status}
-              valgteVerdier={aktivtFilter.status}
-              onToggle={(verdi) => toggleFilter("status", verdi)}
-              size="small"
-            />
-          </Filterpanel>
         </div>
       </div>
     );
