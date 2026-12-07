@@ -225,7 +225,7 @@ describe("DokumentEditor", () => {
     expect(screen.queryByRole("toolbar")).toBeNull();
   });
 
-  it("viser sidepanelet som skuff på smal skjerm, og åpner valgt panel fra menyen", async () => {
+  it("viser én Mer-knapp på smal skjerm og lar brukeren bytte panel i skuffen", async () => {
     settSkjermbredde(false);
     renderEditor();
 
@@ -237,15 +237,24 @@ describe("DokumentEditor", () => {
       ).toBeNull();
     });
 
-    const sidepanelmeny = screen
-      .getAllByRole("button", { name: /Dokumenter/ })
-      .find((knapp) => knapp.getAttribute("aria-haspopup") !== "dialog");
-    if (!sidepanelmeny) throw new Error("Fant ikke menyen for sidepanelet");
-    fireEvent.click(sidepanelmeny);
-    fireEvent.click(await screen.findByRole("menuitem", { name: /Variabler/ }));
+    const merKnapp = screen.getByRole("button", { name: /^Mer/ });
+    expect(merKnapp.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(merKnapp.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getAllByRole("button", { name: /^Mer/ })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /Variabler/ })).toBeNull();
+    expect(screen.queryByRole("menuitem")).toBeNull();
 
-    expect(await screen.findByRole("dialog", { name: "Variabler" })).toBeDefined();
+    fireEvent.click(merKnapp);
+
+    const dialog = await screen.findByRole("dialog", { name: "Mer" });
+    const panelvelger = screen.getByLabelText("Vis");
+    expect(panelvelger).toBeDefined();
+    expect(screen.getByText("Dokumentliste")).toBeDefined();
+    fireEvent.change(panelvelger, { target: { value: "variabler" } });
+
+    expect(await screen.findByRole("dialog", { name: "Mer" })).toBe(dialog);
     expect(screen.getByText("Navn")).toBeDefined();
+    expect(screen.queryByText("Dokumentliste")).toBeNull();
   });
 
   it("lukker sidepanelskuffen med Escape og returnerer fokus til utløseren", async () => {
@@ -255,18 +264,18 @@ describe("DokumentEditor", () => {
     await screen.findByText("Min overskrift");
     await waitFor(() => expect(screen.queryByText("Dokumentliste")).toBeNull());
     const utløser = screen
-      .getAllByRole("button", { name: /^Dokumenter$/ })
+      .getAllByRole("button", { name: /^Mer$/ })
       .find((knapp) => knapp.getAttribute("aria-haspopup") === "dialog");
     if (!utløser) throw new Error("Fant ikke knappen som åpner sidepanelskuffen");
     utløser.focus();
     fireEvent.click(utløser);
 
-    const dialog = (await screen.findByRole("dialog", { name: "Dokumenter" })) as HTMLDialogElement;
+    const dialog = (await screen.findByRole("dialog", { name: "Mer" })) as HTMLDialogElement;
     fireEvent.keyDown(dialog, { key: "Escape" });
     fireEvent(dialog, new Event("cancel", { bubbles: false, cancelable: true }));
     act(() => dialog.close());
 
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Dokumenter" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Mer" })).toBeNull());
     expect(document.activeElement).toBe(utløser);
   });
 
@@ -278,6 +287,8 @@ describe("DokumentEditor", () => {
     expect(
       screen.getByRole("separator", { name: "Endre bredde mellom editor og sidepanel" }),
     ).toBeDefined();
+    expect(screen.getByRole("button", { name: /^Dokumenter/ })).toBeDefined();
+    expect(screen.queryByRole("button", { name: /^Mer/ })).toBeNull();
     expect(
       screen
         .queryAllByRole("button", { name: /^Dokumenter$/ })

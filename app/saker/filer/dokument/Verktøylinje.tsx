@@ -37,7 +37,7 @@ import { useCallback, useContext, useRef, useState, createContext } from "react"
 import { useEditorState } from "platejs/react";
 import type { VariabelId } from "./variabler/variabel-typer";
 import { STANDARD_VARIABLER } from "./variabler/variabel-typer";
-import { SidepanelMeny, SidepanelÅpneknapp } from "./DokumentSidepanel";
+import { SidepanelMeny, SidepanelSkuffKnapp } from "./DokumentSidepanel";
 import type { SidepanelValg } from "./DokumentSidepanel";
 import {
   LeggTilKolonneIkon,
@@ -393,18 +393,19 @@ export function Verktøylinje({
             </HStack>
 
             <HStack gap="space-4" align="center">
-              {!erBredSkjerm && (
-                <SidepanelÅpneknapp
+              {erBredSkjerm ? (
+                <SidepanelMeny
                   aktivt={aktivtSidepanel}
+                  onVelg={onVelgSidepanel}
+                  antallKommentarer={antallKommentarer}
+                />
+              ) : (
+                <SidepanelSkuffKnapp
                   åpen={sidepanelskuffÅpen}
                   onClick={onÅpneSidepanel}
+                  antallKommentarer={antallKommentarer}
                 />
               )}
-              <SidepanelMeny
-                aktivt={aktivtSidepanel}
-                onVelg={onVelgSidepanel}
-                antallKommentarer={antallKommentarer}
-              />
             </HStack>
           </HStack>
         </SettAktivEtikettContext.Provider>

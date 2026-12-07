@@ -29,7 +29,8 @@ import {
 import {
   Sidepanel,
   SidepanelMeny,
-  SidepanelÅpneknapp,
+  SidepanelSkuffKnapp,
+  SidepanelVelger,
   STANDARD_SIDEPANEL,
   type SidepanelValg,
 } from "./DokumentSidepanel";
@@ -104,13 +105,6 @@ const TOM_KOMMENTARLISTE: Kommentarliste = {
 // så sidepanelet starter smalere (25 %) for dem.
 const STANDARD_EDITORBREDDE_FORHÅNDSVISNING = 50;
 const STANDARD_EDITORBREDDE_ANNET = 75;
-const SIDEPANEL_TITLER: Record<SidepanelValg, string> = {
-  dokumenter: "Dokumenter",
-  variabler: "Variabler",
-  historikk: "Historikk",
-  kommentarer: "Kommentarer",
-  forhåndsvisning: "Forhåndsvisning",
-};
 
 export function DokumentEditor({
   startInnhold,
@@ -519,6 +513,7 @@ export function DokumentEditor({
       }
       forhåndsvisningInnhold={erForhåndsvisningAktiv ? renderForhåndsvisning?.() : undefined}
       lagreStatus={lagreStatus}
+      iSkuff={!erBredSkjerm}
     />
   );
 
@@ -574,18 +569,19 @@ export function DokumentEditor({
               // Uten skrivetilgang finnes ingen verktøylinje, men man skal likevel
               // kunne bytte sidepanel – blant annet for å lese og skrive kommentarer.
               <div className="flex justify-end gap-[var(--ax-space-8)] px-[var(--ax-space-16)] lg:px-[var(--ax-space-24)]">
-                {!erBredSkjerm && (
-                  <SidepanelÅpneknapp
+                {erBredSkjerm ? (
+                  <SidepanelMeny
                     aktivt={aktivtSidepanel}
+                    onVelg={velgSidepanel}
+                    antallKommentarer={antallUløsteKommentarer}
+                  />
+                ) : (
+                  <SidepanelSkuffKnapp
                     åpen={sidepanelskuffÅpen}
                     onClick={åpneSidepanelskuff}
+                    antallKommentarer={antallUløsteKommentarer}
                   />
                 )}
-                <SidepanelMeny
-                  aktivt={aktivtSidepanel}
-                  onVelg={velgSidepanel}
-                  antallKommentarer={antallUløsteKommentarer}
-                />
               </div>
             )}
             {/* Grå flate med «arket» til venstre og sidepanelet som en egen seksjon til høyre.
@@ -712,11 +708,18 @@ export function DokumentEditor({
                 sidepanel
               ) : (
                 <Sidepanelskuff
-                  tittel={SIDEPANEL_TITLER[aktivtSidepanel]}
+                  tittel="Mer"
                   åpen={sidepanelskuffÅpen}
                   onLukk={() => settSidepanelskuffÅpen(false)}
                 >
-                  {sidepanel}
+                  <div className="flex h-full min-h-0 flex-1 flex-col gap-[var(--ax-space-12)] p-[var(--ax-space-16)]">
+                    <SidepanelVelger
+                      aktivt={aktivtSidepanel}
+                      onVelg={velgSidepanel}
+                      antallKommentarer={antallUløsteKommentarer}
+                    />
+                    {sidepanel}
+                  </div>
                 </Sidepanelskuff>
               )}
             </div>

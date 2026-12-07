@@ -16,7 +16,7 @@ type ResponsivtSidepanelProps = {
 
 const XL_BREDDE = 1280;
 const SIDEPANELSKUFF_CLASSNAME =
-  "!fixed !inset-y-0 !right-0 !left-auto !m-0 !h-dvh !max-h-none !w-[min(100vw,24rem)] !max-w-full !transform-none !rounded-none";
+  "!fixed !inset-y-0 !right-0 !left-auto !m-0 !flex !h-dvh !max-h-none !w-[min(100vw,24rem)] !max-w-full !transform-none !flex-col !rounded-none";
 
 export function useErMinst(breakpoint: number) {
   const [erMinst, setErMinst] = useState(true);
@@ -54,7 +54,7 @@ export function Sidepanelskuff({ tittel, åpen, onLukk, children }: Sidepanelsku
       placement="top"
       className={SIDEPANELSKUFF_CLASSNAME}
     >
-      <Modal.Body className="min-h-0 flex-1">{children}</Modal.Body>
+      <Modal.Body className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</Modal.Body>
     </Modal>
   );
 }

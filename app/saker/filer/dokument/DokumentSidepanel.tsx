@@ -7,7 +7,7 @@ import {
   SidebarRightIcon,
   TagIcon,
 } from "@navikt/aksel-icons";
-import { ActionMenu, Button, Heading, HStack, Tag, VStack } from "@navikt/ds-react";
+import { ActionMenu, Button, Heading, HStack, Select, Tag, VStack } from "@navikt/ds-react";
 import { useRef } from "react";
 import type { ComponentType, ReactNode } from "react";
 
@@ -116,26 +116,64 @@ export function SidepanelMeny({ aktivt, onVelg, antallKommentarer = 0 }: Sidepan
   );
 }
 
-type SidepanelÅpneknappProps = {
-  aktivt: SidepanelValg;
+type SidepanelSkuffKnappProps = {
   åpen: boolean;
   onClick: () => void;
+  antallKommentarer?: number;
 };
 
-/** Åpner det valgte sidepanelet som en skuff på smale skjermer. */
-export function SidepanelÅpneknapp({ aktivt, åpen, onClick }: SidepanelÅpneknappProps) {
+/** Åpner sidepanelet som en skuff på smale skjermer. */
+export function SidepanelSkuffKnapp({
+  åpen,
+  onClick,
+  antallKommentarer = 0,
+}: SidepanelSkuffKnappProps) {
   return (
     <Button
       type="button"
       variant="secondary"
       data-color="accent"
       size="small"
+      icon={<SidebarRightIcon aria-hidden />}
       aria-haspopup="dialog"
       aria-expanded={åpen}
       onClick={onClick}
     >
-      {finnValg(aktivt).etikett}
+      <HStack as="span" gap="space-8" align="center" wrap={false}>
+        Mer
+        {antallKommentarer > 0 && (
+          <Tag variant="warning" size="xsmall">
+            {antallKommentarer}
+          </Tag>
+        )}
+      </HStack>
     </Button>
+  );
+}
+
+type SidepanelVelgerProps = {
+  aktivt: SidepanelValg;
+  onVelg: (valg: SidepanelValg) => void;
+  antallKommentarer?: number;
+};
+
+/** Velger hvilket innhold sidepanelskuffen viser. */
+export function SidepanelVelger({ aktivt, onVelg, antallKommentarer = 0 }: SidepanelVelgerProps) {
+  return (
+    <Select
+      label="Vis"
+      size="small"
+      value={aktivt}
+      onChange={(event) => onVelg(event.target.value as SidepanelValg)}
+    >
+      {SIDEPANELER.map(({ verdi, etikett }) => (
+        <option key={verdi} value={verdi}>
+          {verdi === "kommentarer" && antallKommentarer > 0
+            ? `${etikett} (${antallKommentarer} uløste)`
+            : etikett}
+        </option>
+      ))}
+    </Select>
   );
 }
 
@@ -153,6 +191,8 @@ type SidepanelProps = {
   forhåndsvisningInnhold?: ReactNode;
   /** Lagrestatusen, som ligger nederst i panelet. Eies av siden som gjør lagringen. */
   lagreStatus?: ReactNode;
+  /** Tilpasser høyde og innhold når sidepanelet vises i en modal skuff. */
+  iSkuff?: boolean;
 };
 
 /** Sidepanelet til høyre for dokumentet. Egen fullhøyde-seksjon, resizable via
@@ -165,6 +205,7 @@ export function Sidepanel({
   kommentarInnhold,
   forhåndsvisningInnhold,
   lagreStatus,
+  iSkuff = false,
 }: SidepanelProps) {
   const valg = finnValg(aktivt);
   const innhold =
@@ -178,11 +219,23 @@ export function Sidepanel({
             ? kommentarInnhold
             : forhåndsvisningInnhold;
 
+  const erForhåndsvisningISkuff = iSkuff && aktivt === "forhåndsvisning";
+
   return (
-    <aside className="flex w-full shrink-0 flex-col gap-[var(--ax-space-12)] overflow-hidden border-t border-ax-border-neutral-subtle bg-ax-bg-default px-[var(--ax-space-16)] pt-0 pb-[var(--ax-space-16)] xl:min-w-0 xl:flex-1 xl:border-t-0 xl:pl-0">
+    <aside
+      className={
+        iSkuff
+          ? "flex h-full min-h-0 flex-1 flex-col gap-[var(--ax-space-12)] overflow-hidden bg-ax-bg-default xl:min-w-0"
+          : "flex w-full shrink-0 flex-col gap-[var(--ax-space-12)] overflow-hidden border-t border-ax-border-neutral-subtle bg-ax-bg-default px-[var(--ax-space-16)] pt-0 pb-[var(--ax-space-16)] xl:min-w-0 xl:flex-1 xl:border-t-0 xl:pl-0"
+      }
+    >
       <VStack
         gap="space-12"
-        className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-ax-border-neutral-subtle bg-ax-bg-default p-[var(--ax-space-16)]"
+        className={
+          erForhåndsvisningISkuff
+            ? "h-full min-h-0 flex-1 overflow-hidden [&>section]:min-h-0 [&>section]:flex-1"
+            : "min-h-0 flex-1 overflow-y-auto rounded-lg border border-ax-border-neutral-subtle bg-ax-bg-default p-[var(--ax-space-16)]"
+        }
       >
         {aktivt !== "variabler" && aktivt !== "forhåndsvisning" && (
           <Heading level="2" size="xsmall">
