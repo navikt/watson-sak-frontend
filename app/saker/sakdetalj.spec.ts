@@ -230,7 +230,7 @@ test.describe("Sakdetalj – dokumentoversikt i Gosys", () => {
       await dialog
         .getByRole("option", { name: "4111 - Nav kontaktsenter Rogaland", exact: true })
         .click();
-      await dialog.getByRole("combobox", { name: "Gjelderverdi" }).fill("Dagpenger");
+      await dialog.getByRole("combobox", { name: "Gjelderverdi (valgfritt)" }).fill("Dagpenger");
       await dialog.getByRole("option", { name: "Dagpenger", exact: true }).click();
       await dialog.getByLabel("Beskrivelse", { exact: true }).fill("Følg opp kontrollsaken");
 

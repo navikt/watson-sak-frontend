@@ -24,7 +24,7 @@ import type { ArkivOversikt } from "~/saker/arkiv/useArkivJournalposter";
 import { getSaksreferanse } from "~/saker/id";
 import { formaterDato } from "~/utils/date-utils";
 import { OppgaveSkjema } from "./OppgaveSkjema";
-import { krevGjelderverdi, oppgavefeltObjekt } from "./oppgavefelt";
+import { oppgavefeltSkjema } from "./oppgavefelt";
 import { formaterOppgavePrioritet, SammendragRad } from "./opprett-formatering";
 import { SuksessVisning } from "./SuksessVisning";
 import { finnOppgavetypenavn } from "./oppgavetypenavn";
@@ -35,12 +35,10 @@ import { useOppgavekodeverk } from "./useOppgavekodeverk";
 const utenDokument = "uten-dokument";
 const dokumentvalgFeil = "Velg om oppgaven skal knyttes til et dokument";
 
-const opprettOppgaveSkjema = oppgavefeltObjekt
-  .extend({
-    tema: temaSkjema,
-    journalpostId: z.string({ error: dokumentvalgFeil }).min(1, dokumentvalgFeil),
-  })
-  .superRefine(krevGjelderverdi);
+const opprettOppgaveSkjema = oppgavefeltSkjema.extend({
+  tema: temaSkjema,
+  journalpostId: z.string({ error: dokumentvalgFeil }).min(1, dokumentvalgFeil),
+});
 
 type Steg = "skjema" | "bekreft" | "suksess";
 
