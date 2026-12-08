@@ -5,6 +5,7 @@ import { hentMockState } from "~/testing/mock-store/session.server";
 import type { MigreringKilde } from "./migrering-kilde.server";
 import {
   hentMockAnsattKandidater,
+  lagMockAlleredeFlyttetForhandsvisning,
   hentMockMigreringKandidater,
   MOCK_MIGRERING_ANSATTE,
   MOCK_MIGRERING_MOTTAKERE,
@@ -30,10 +31,15 @@ import {
 function merkAlleredeOverforte(
   request: Request,
   kandidater: MigreringKandidat[],
+  alleredeFlyttet: ReadonlyMap<string, string>,
 ): MigreringKandidat[] {
   const saker = hentAlleSaker(request);
 
   return kandidater.map((k) => {
+    const kobletSakId = alleredeFlyttet.get(`${ALLEREDE_FLYTTET_NØKKEL}${k.kandidatId}`);
+    if (kobletSakId) {
+      return { ...k, alleredeMigrertTilKontrollsakId: Number(kobletSakId) };
+    }
     const treff = saker.find(
       (sak) => sak.legacyKilde === k.legacyKilde && sak.legacyPid === k.legacyPid,
     );
@@ -42,6 +48,33 @@ function merkAlleredeOverforte(
     }
     return { ...k, alleredeMigrertTilKontrollsakId: treff.id };
   });
+}
+
+const ALLEREDE_FLYTTET_NØKKEL = "__ALLEREDE_FLYTTET__:";
+
+function medAlleredeFlyttetStatus(
+  kandidat: MigreringKandidat,
+  alleredeFlyttet: ReadonlyMap<string, string>,
+): MigreringKandidat {
+  return alleredeFlyttet.has(`${ALLEREDE_FLYTTET_NØKKEL}${kandidat.kandidatId}`)
+    ? { ...kandidat, migreringsstatus: "FULLSTENDIG", fullfortType: "ALLEREDE_FLYTTET" }
+    : kandidat;
+}
+
+function mockKandidater(request: Request, bruker: Awaited<ReturnType<typeof hentInnloggetBruker>>) {
+  const alleredeFlyttet = hentMockState(request).migreringTildelinger;
+  return [
+    ...hentMockMigreringKandidater(bruker.navIdent),
+    ...(bruker.erLeder ? hentMockAnsattKandidater(new Map()) : []),
+  ].map((k) => medAlleredeFlyttetStatus(k, alleredeFlyttet));
+}
+
+export function hentMockKandidaterMedStatus(
+  request: Request,
+  bruker: Awaited<ReturnType<typeof hentInnloggetBruker>>,
+): MigreringKandidat[] {
+  const alleredeFlyttet = hentMockState(request).migreringTildelinger;
+  return merkAlleredeOverforte(request, mockKandidater(request, bruker), alleredeFlyttet);
 }
 
 /** Deler en liste i sider (for mock-data, der backend ikke paginerer). */
@@ -99,11 +132,13 @@ export function mockMigreringKilde(request: Request): MigreringKilde {
   return {
     async hentLister({ side, filter }) {
       const bruker = await hentInnloggetBruker({ request });
+      const state = hentMockState(request);
+      const tildelinger = state.migreringTildelinger;
       const kandidater = merkAlleredeOverforte(
         request,
         hentMockMigreringKandidater(bruker.navIdent),
-      );
-      const tildelinger = hentMockState(request).migreringTildelinger;
+        tildelinger,
+      ).map((k) => medAlleredeFlyttetStatus(k, tildelinger));
       const ansatteValg: MigreringAnsatt[] = bruker.erLeder
         ? [
             ...MOCK_MIGRERING_ANSATTE,
@@ -134,9 +169,14 @@ export function mockMigreringKilde(request: Request): MigreringKilde {
       const alle = bruker.erLeder
         ? egneFørst(
             bruker.navIdent,
-            [...egne, ...hentMockAnsattKandidater(tildelinger, ansatteValg)].filter((k) =>
-              ansatteValg.some((a) => a.navIdent === k.ansvar.navIdent),
-            ),
+            [
+              ...egne,
+              ...merkAlleredeOverforte(
+                request,
+                hentMockAnsattKandidater(tildelinger, ansatteValg),
+                tildelinger,
+              ).map((k) => medAlleredeFlyttetStatus(k, tildelinger)),
+            ].filter((k) => ansatteValg.some((a) => a.navIdent === k.ansvar.navIdent)),
           )
         : egne;
       const liste = medFilter(
@@ -176,6 +216,58 @@ export function mockMigreringKilde(request: Request): MigreringKilde {
         throw data("Saken er allerede påbegynt og kan ikke flyttes til en annen", { status: 409 });
       }
       tildelinger.set(kandidatId, navIdent);
+      return { ok: true };
+    },
+
+    async forhandsvisAlleredeFlyttet(kandidatId, sakId) {
+      const sak = hentAlleSaker(request).find((kontrollsak) => kontrollsak.id === Number(sakId));
+      if (!sak) return { ok: false, status: 404 };
+      if (sak.legacyPid || sak.legacyKilde) return { ok: false, status: 409 };
+
+      const bruker = await hentInnloggetBruker({ request });
+      const kandidat = mockKandidater(request, bruker).find((k) => k.kandidatId === kandidatId);
+      if (!kandidat) return { ok: false, status: 404 };
+      if (hentMigreringsstatus(kandidat) !== "IKKE_PABEGYNT") {
+        return { ok: false, status: 409 };
+      }
+      const data = lagMockAlleredeFlyttetForhandsvisning(kandidat, sak);
+      if (!data) return { ok: false, status: 404 };
+      return {
+        ok: true,
+        data,
+      };
+    },
+
+    async markerAlleredeFlyttet(kandidatId, sakId) {
+      const state = hentMockState(request);
+      const sak = [...state.kontrollsaker, ...state.mineKontrollsaker].find(
+        (kontrollsak) => kontrollsak.id === Number(sakId),
+      );
+      if (!sak) return { ok: false, status: 404 };
+      if (sak.legacyPid || sak.legacyKilde) return { ok: false, status: 409 };
+
+      const bruker = await hentInnloggetBruker({ request });
+      const kandidat = mockKandidater(request, bruker).find((k) => k.kandidatId === kandidatId);
+      if (!kandidat) return { ok: false, status: 404 };
+      if (hentMigreringsstatus(kandidat) !== "IKKE_PABEGYNT") {
+        return { ok: false, status: 409 };
+      }
+
+      const forhandsvisning = lagMockAlleredeFlyttetForhandsvisning(kandidat, sak);
+      if (!forhandsvisning) return { ok: false, status: 404 };
+      if (sak.legacyPid || sak.legacyKilde) return { ok: false, status: 409 };
+      const oppdatertKandidat = mockKandidater(request, bruker).find(
+        (k) => k.kandidatId === kandidatId,
+      );
+      if (!oppdatertKandidat || hentMigreringsstatus(oppdatertKandidat) !== "IKKE_PABEGYNT") {
+        return { ok: false, status: 409 };
+      }
+      sak.legacyKilde = kandidat.legacyKilde;
+      sak.legacyPid = kandidat.pid;
+      if (forhandsvisning.nyOpprettet) {
+        sak.opprettet = `${forhandsvisning.nyOpprettet}T12:00:00Z`;
+      }
+      state.migreringTildelinger.set(`${ALLEREDE_FLYTTET_NØKKEL}${kandidatId}`, sakId);
       return { ok: true };
     },
   };

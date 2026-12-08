@@ -32,7 +32,7 @@ import {
 } from "~/saker/visning";
 import { POLITIDISTRIKTER } from "~/saker/politidistrikter";
 import { formaterSteg } from "~/saker/visning";
-import { NORSK_TIDSSONE } from "~/utils/date-utils";
+import { formaterDato, NORSK_TIDSSONE } from "~/utils/date-utils";
 import type { SakHendelse } from "./typer";
 
 export function erManuellHendelse(hendelse: SakHendelse): boolean {
@@ -93,6 +93,49 @@ export function grupperHistorikkHendelser(hendelser: SakHendelse[]): SakHendelse
   }
 
   return grupper;
+}
+
+/**
+ * Automatisk migrerte Access-saker (f.eks. Vest) har kun én `SAK_OPPRETTET`-hendelse
+ * med `opprettetAvNavn === "ACCESS_MIGRERING"` og Access-opprettelsesdato som tidspunkt.
+ * For at historikken skal være lik saker fra migreringsveilederen, legges det inn et
+ * «Opprettet i Watson»-innslag (`MIGRERING_PABEGYNT`) med «Utført av: Automatisk opprettet»
+ * rett før «Sak opprettet», og utførende fjernes fra «Sak opprettet».
+ */
+export function utvidAutomatiskMigrertOpprettelse(hendelser: SakHendelse[]): SakHendelse[] {
+  const harMigreringPåbegynt = hendelser.some(
+    (hendelse) => hendelse.hendelsesType === "MIGRERING_PABEGYNT",
+  );
+  const harAutomatiskMigrertOpprettelse = hendelser.some(
+    (hendelse) =>
+      hendelse.hendelsesType === "SAK_OPPRETTET" && hendelse.opprettetAvNavn === "ACCESS_MIGRERING",
+  );
+  if (harMigreringPåbegynt || !harAutomatiskMigrertOpprettelse) return hendelser;
+
+  return hendelser.flatMap((hendelse) => {
+    if (
+      hendelse.hendelsesType !== "SAK_OPPRETTET" ||
+      hendelse.opprettetAvNavn !== "ACCESS_MIGRERING"
+    ) {
+      return [hendelse];
+    }
+
+    const opprettetIWatson: SakHendelse = {
+      ...hendelse,
+      hendelseId: `${hendelse.hendelseId}-migrert`,
+      hendelsesType: "MIGRERING_PABEGYNT",
+      tidspunkt: "",
+      opprettetAvNavn: "Automatisk opprettet",
+      steg: null,
+      status: null,
+    };
+    const sakOpprettetIAccess: SakHendelse = {
+      ...hendelse,
+      opprettetAvNavn: null,
+    };
+
+    return [opprettetIWatson, sakOpprettetIAccess];
+  });
 }
 
 export function erMigreringssakMedTilbakedatertOpprettelse(hendelser: SakHendelse[]): boolean {
@@ -348,6 +391,8 @@ export function hendelseTittel(hendelse: SakHendelse, forrigeHendelse?: SakHende
       return "Opprettet i Watson";
     case "MIGRERING_FULLFORT":
       return "Saken er ferdig flyttet";
+    case "MIGRERING_ALLEREDE_FLYTTET":
+      return "Koblet til sak i Access";
     default:
       return hendelse.hendelsesType;
   }
@@ -368,6 +413,12 @@ export function hendelseBeskrivelse(
     hendelse.hendelsesType === "MIGRERING_FULLFORT"
   ) {
     return null;
+  }
+
+  if (hendelse.hendelsesType === "MIGRERING_ALLEREDE_FLYTTET") {
+    return hendelse.opprettetIAccess
+      ? `Opprinnelig opprettet i Access ${formaterDato(hendelse.opprettetIAccess)}`
+      : null;
   }
 
   if (hendelse.hendelsesType === "SAK_OVERFORT") {
@@ -632,6 +683,7 @@ export function HendelseBullet({ hendelse }: { hendelse: SakHendelse }) {
     case "MIGRERING_PABEGYNT":
       return <FilesIcon {...iconProps} />;
     case "MIGRERING_FULLFORT":
+    case "MIGRERING_ALLEREDE_FLYTTET":
       return <CheckmarkCircleIcon {...iconProps} />;
     default:
       return <ClockIcon {...iconProps} />;

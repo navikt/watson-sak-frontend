@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { RouteConfig } from "~/routeConfig";
 
 import { resetMockData } from "~/test/reset-mock-data";
 import { sjekkTilgjengelighet } from "~/test/uu-util";
@@ -174,6 +175,73 @@ test.describe("Opprett sak", () => {
   });
 
   test("er UU-compliant", async ({ page }) => {
+    await sjekkTilgjengelighet(page);
+  });
+});
+
+test.describe("Access-flytting med identoppslag", () => {
+  test.beforeEach(async ({ page }) => {
+    await resetMockData(page);
+  });
+
+  test("historisk nummer viser gjeldende nummer og kan avbrytes i vanlig bekreftelse", async ({
+    page,
+  }) => {
+    await page.request.post(RouteConfig.API.FORHÅNDSUTFYLL_REGISTRER_SAK, {
+      form: { fnr: "10987654321", legacyPid: "100245", legacyKilde: "UTREDNING" },
+      maxRedirects: 0,
+    });
+    let opprettKall = 0;
+    page.on("request", (request) => {
+      if (
+        request.method() === "POST" &&
+        new URL(request.url()).pathname.startsWith(RouteConfig.REGISTRER_SAK)
+      )
+        opprettKall += 1;
+    });
+    await page.goto(RouteConfig.REGISTRER_SAK);
+
+    await expect(page.getByRole("heading", { level: 1, name: "Flytt fra Access" })).toBeVisible();
+    await expect(
+      page.getByText(/Fødsels- eller d-nummeret du søkte med er historisk/),
+    ).toBeVisible();
+    await expect(page.getByText(/PID: 100245/)).toBeVisible();
+    const skjema = page.getByRole("form", { name: "Grunnleggende saksinformasjon" });
+    await expect(skjema.locator('input[name="personIdent"]')).toHaveValue("12345678901");
+    await expect(skjema.locator('input[name="legacyPid"]')).toHaveValue("100245");
+    await sjekkTilgjengelighet(page);
+
+    await page.getByLabel("Kategori").selectOption({ index: 1 });
+    await page.getByLabel("Kilde").selectOption({ index: 1 });
+    await page.getByLabel("Enhet").selectOption({ index: 1 });
+    await skjema.getByRole("button", { name: "Opprett sak" }).click();
+    const dialog = page.getByRole("dialog", { name: "Opprett sak" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText("123456 78901", { exact: true })).toBeVisible();
+    await dialog.getByRole("button", { name: "Avbryt" }).focus();
+    await page.keyboard.press("Enter");
+
+    await expect(dialog).not.toBeVisible();
+    expect(opprettKall).toBe(0);
+    await expect(skjema.locator('input[name="legacyPid"]')).toHaveValue("100245");
+    await expect(skjema.locator('input[name="personIdent"]')).toHaveValue("12345678901");
+  });
+
+  test("Access-oppslag uten tilgang viser feilmelding uten personkort eller opprettingsskjema", async ({
+    page,
+  }) => {
+    await page.request.post(RouteConfig.API.FORHÅNDSUTFYLL_REGISTRER_SAK, {
+      form: { fnr: "44556677001", legacyPid: "100245", legacyKilde: "UTREDNING" },
+      maxRedirects: 0,
+    });
+    await page.goto(RouteConfig.REGISTRER_SAK);
+
+    await expect(
+      page.getByText("Du har ikke tilgang til å opprette sak på denne personen"),
+    ).toBeVisible();
+    await expect(page.getByLabel("Personinformasjon")).toHaveCount(0);
+    await expect(page.getByText("Skjermet Testesen", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("form", { name: "Grunnleggende saksinformasjon" })).toHaveCount(0);
     await sjekkTilgjengelighet(page);
   });
 });

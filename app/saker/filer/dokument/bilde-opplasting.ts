@@ -44,9 +44,9 @@ export function filtrerBildefiler(filer: FileList | File[]): File[] {
 }
 
 /**
- * Laster opp et bilde som et vanlig vedlegg via det eksisterende vedleggs-API-et
- * (samme resource route som `VedleggSeksjon` bruker), slik at bildet blir søkbart
- * og synlig i vedleggslisten som alle andre filer.
+ * Laster opp bildet via det eksisterende vedleggs-API-et (samme resource route som
+ * `VedleggSeksjon` bruker), slik at bildet blir søkbart og tilgjengelig for dokumenteditoren,
+ * men skjult fra vedleggslisten.
  */
 export async function lastOppBilde(sakId: string, fil: File): Promise<FilResponse> {
   const feilmelding = validerBildefil(fil);
@@ -57,6 +57,7 @@ export async function lastOppBilde(sakId: string, fil: File): Promise<FilRespons
   const url = RouteConfig.API.SAK_FILER.replace(":sakId", sakId);
   const formData = new FormData();
   formData.append("fil", fil);
+  formData.append("lastetOppFraDokument", "true");
 
   const respons = await fetch(url, { method: "POST", body: formData });
   const kropp: unknown = await respons.json().catch(() => null);

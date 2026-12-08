@@ -2,6 +2,8 @@ import { PageBlock } from "@navikt/ds-react/Page";
 import { Outlet, useMatches } from "react-router";
 import type { LoaderFunctionArgs, ShouldRevalidateFunctionArgs } from "react-router";
 import { getBackendOboToken } from "~/auth/access-token";
+import { useInnloggetBruker } from "~/auth/innlogget-bruker";
+import { HolmesSaksdetaljSperre } from "~/saker/komponenter/HolmesSaksdetaljSperre";
 import { hentInnloggetBruker } from "~/auth/innlogget-bruker.server";
 import { erUtloggetFeil } from "~/auth/session-utløpt.server";
 import { skalBrukeMockdata } from "~/config/env.server";
@@ -12,6 +14,8 @@ import { AppFooter } from "./AppFooter";
 import { AppHeader } from "./AppHeader";
 import { AppSidebar } from "./AppSidebar";
 import { InfoBanner } from "./InfoBanner";
+import { LumiUndersokelser } from "~/tilbakemelding/LumiUndersokelser";
+import { TilbakemeldingProvider } from "~/tilbakemelding/TilbakemeldingContext";
 
 // Ikke revalider layout-loaderen etter fetcher-actions til varsel-API-ruter.
 // Varsler oppdateres via polling (useFetcher + setInterval i VarselBjelle).
@@ -37,7 +41,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   } catch (err) {
     if (erUtloggetFeil(err)) throw err;
     logger.warn("Klarte ikke hente varsler, faller tilbake til tom liste", {
-      feil: String(err),
+      feiltype: err instanceof Error ? err.name : typeof err,
     });
     return { varsler: [], antallUleste: 0 };
   }
@@ -58,6 +62,7 @@ type Rutehandle =
   | undefined;
 
 export default function RootLayout() {
+  const bruker = useInnloggetBruker();
   // Ruter kan be om å slippe bredde-begrensningen via `handle`, f.eks. dokumenteditoren
   // som skal bruke hele flaten. De styrer da sine egne marger selv.
   const matches = useMatches();
@@ -67,28 +72,32 @@ export default function RootLayout() {
   const editorGutters = matches.some((match) => (match.handle as Rutehandle)?.editorGutters);
 
   return (
-    <div className="flex flex-col min-h-screen">
-      <AppHeader />
-      <InfoBanner />
-      <div className="flex flex-1">
-        <AppSidebar />
-        <main id="maincontent" className="min-w-0 flex-1">
-          {fullbredde ? (
-            <Outlet />
-          ) : (
-            <PageBlock
-              width={bredPageBlock ? undefined : "2xl"}
-              gutters
-              className={`mx-0! ${
-                editorGutters ? "px-[var(--ax-space-16)]! lg:px-[var(--ax-space-24)]!" : ""
-              }`}
-            >
+    <TilbakemeldingProvider>
+      <div className="flex flex-col min-h-screen">
+        <AppHeader />
+        <InfoBanner />
+        <div className="flex flex-1">
+          <AppSidebar />
+          <main id="maincontent" className="min-w-0 flex-1">
+            {fullbredde ? (
               <Outlet />
-            </PageBlock>
-          )}
-        </main>
+            ) : (
+              <PageBlock
+                width={bredPageBlock ? undefined : "2xl"}
+                gutters
+                className={`mx-0! ${
+                  editorGutters ? "px-[var(--ax-space-16)]! lg:px-[var(--ax-space-24)]!" : ""
+                }`}
+              >
+                <Outlet />
+              </PageBlock>
+            )}
+          </main>
+        </div>
+        {!skjulFooter && <AppFooter />}
+        <HolmesSaksdetaljSperre erLesebruker={bruker.erLesebruker === true} />
+        <LumiUndersokelser />
       </div>
-      {!skjulFooter && <AppFooter />}
-    </div>
+    </TilbakemeldingProvider>
   );
 }

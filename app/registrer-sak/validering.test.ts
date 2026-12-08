@@ -1,6 +1,6 @@
 import { parseWithZod } from "@conform-to/zod/v4";
 import { describe, expect, it } from "vitest";
-import { opprettSakSchema, redigerSaksinformasjonSchema } from "./validering";
+import { MERKING_MAKS_TEGN, opprettSakSchema, redigerSaksinformasjonSchema } from "./validering";
 
 const minimaltGyldigSkjema = {
   personIdent: "12345678901",
@@ -120,6 +120,26 @@ describe("opprettSakSchema", () => {
     }
   });
 
+  it("validerer maksgrensen for egendefinert merking", () => {
+    const maks = opprettSakSchema.safeParse({
+      ...minimaltGyldigSkjema,
+      merking: ["x".repeat(MERKING_MAKS_TEGN)],
+    });
+    expect(maks.success).toBe(true);
+
+    const forLang = opprettSakSchema.safeParse({
+      ...minimaltGyldigSkjema,
+      merking: ["x".repeat(MERKING_MAKS_TEGN + 1)],
+    });
+    expect(forLang.success).toBe(false);
+    if (!forLang.success) {
+      expect(forLang.error.issues[0]?.message).toBe(
+        `Merking kan ikke være lengre enn ${MERKING_MAKS_TEGN} tegn`,
+      );
+      expect(forLang.error.issues[0]?.path).toEqual(["merking"]);
+    }
+  });
+
   it("godtar egendefinert merking ved redigering av saksinformasjon", () => {
     const resultat = redigerSaksinformasjonSchema.safeParse({
       kategori: "DOKUMENTFALSK",
@@ -129,6 +149,29 @@ describe("opprettSakSchema", () => {
     expect(resultat.success).toBe(true);
     if (resultat.success) {
       expect(resultat.data.merking).toEqual(["Egen merking"]);
+    }
+  });
+
+  it("validerer maksgrensen for egendefinert merking ved redigering", () => {
+    const maks = redigerSaksinformasjonSchema.safeParse({
+      kategori: "DOKUMENTFALSK",
+      kilde: "NAV_KONTROLL",
+      merking: ["x".repeat(MERKING_MAKS_TEGN)],
+    });
+    expect(maks.success).toBe(true);
+
+    const forLang = redigerSaksinformasjonSchema.safeParse({
+      kategori: "DOKUMENTFALSK",
+      kilde: "NAV_KONTROLL",
+      merking: ["Gyldig", "x".repeat(MERKING_MAKS_TEGN + 1)],
+    });
+    expect(forLang.success).toBe(false);
+    if (!forLang.success) {
+      expect(forLang.error.issues[0]?.message).toBe(
+        `Merking kan ikke være lengre enn ${MERKING_MAKS_TEGN} tegn`,
+      );
+      // Feilen må ligge på feltet, ikke på `merking.1`, for at feltet og feiloppsummeringen skal vise den.
+      expect(forLang.error.issues[0]?.path).toEqual(["merking"]);
     }
   });
 

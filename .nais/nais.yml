@@ -17,6 +17,9 @@ spec:
     initialDelay: 5
     periodSeconds: 5
   observability:
+    autoInstrumentation:
+      enabled: true
+      runtime: nodejs
     logging:
       destinations:
         - id: loki
@@ -32,6 +35,8 @@ spec:
       rules:
         - application: watson-admin-api
           namespace: holmes
+        - application: {{LUMI_APP_NAME}}
+          namespace: team-esyfo
       external:
         - host: holmes-unleash-api.nav.cloud.nais.io
   resources:
@@ -77,3 +82,11 @@ spec:
       value: {{WATSON_SOK_URL}}
     - name: APP_VERSION
       value: {{APP_VERSION}}
+    - name: LUMI_API_HOST
+      value: {{LUMI_API_HOST}}
+    - name: LUMI_AUDIENCE
+      value: {{LUMI_AUDIENCE}}
+    - name: LUMI_FEEDBACK_PATH
+      value: {{LUMI_FEEDBACK_PATH}}
+    - name: APP_ORIGINS
+      value: {{APP_ORIGINS}}

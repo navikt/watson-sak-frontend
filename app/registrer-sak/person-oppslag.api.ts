@@ -14,6 +14,9 @@ import { slaOppPerson } from "./person-oppslag.mock.server";
 export async function action({ request }: { request: Request }) {
   const formData = await request.formData();
   const fnr = (hentValgfriTekst(formData, "fnr") ?? "").replace(/\s/g, "");
+  const erFlytting = Boolean(
+    hentValgfriTekst(formData, "legacyPid") && hentValgfriTekst(formData, "legacyKilde"),
+  );
 
   if (!fnr || !/^\d{11}$/.test(fnr)) {
     return Response.json({ feil: "Ugyldig fødsels- eller d-nummer" }, { status: 400 });
@@ -25,6 +28,9 @@ export async function action({ request }: { request: Request }) {
       if (!resultat) {
         return Response.json({ person: null, eksisterendeSaker: [] });
       }
+      if (erFlytting && resultat.person?.kanOppretteSak === false) {
+        return Response.json({ feil: INGEN_TILGANG_TIL_Å_OPPRETTE_SAK_MELDING }, { status: 403 });
+      }
       return Response.json(resultat);
     }
 
@@ -34,6 +40,10 @@ export async function action({ request }: { request: Request }) {
 
     switch (resultat.type) {
       case "success": {
+        // Access-flyten skal ikke vise personkort eller saker uten tilgang på gjeldende nummer.
+        if (erFlytting && !resultat.person.kanOppretteSak) {
+          return Response.json({ feil: INGEN_TILGANG_TIL_Å_OPPRETTE_SAK_MELDING }, { status: 403 });
+        }
         let eksisterendeSaker: Array<{
           sakId: string;
           opprettetDato: string;

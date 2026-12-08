@@ -55,6 +55,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   const formData = await request.formData();
+  const lastetOppFraDokument = formData.get("lastetOppFraDokument") === "true";
   // Flere filer sendes som gjentatte «fil»-felt. Svaret er siste opplastede fil.
   const filer = formData.getAll("fil").filter((fil): fil is File => fil instanceof File);
   // Returneres som { message } (ikke kastet) slik at feilen vises inline i filområdet
@@ -85,7 +86,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
     let sisteFil: Awaited<ReturnType<typeof backendApi.lastOppFil>> | undefined;
     for (const [indeks, fil] of filer.entries()) {
       try {
-        sisteFil = await backendApi.lastOppFil(token, sakReferanse, fil);
+        sisteFil = lastetOppFraDokument
+          ? await backendApi.lastOppFil(token, sakReferanse, fil, true)
+          : await backendApi.lastOppFil(token, sakReferanse, fil);
       } catch (feil) {
         if (feil instanceof BackendFeilException && feil.status < 500) {
           return { message: delvisFeilmelding(filer, indeks, feil.message) };
@@ -119,6 +122,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const innlogget = await hentInnloggetBruker({ request });
   const nyeFiler = filer.map((fil) => {
     const nyFil = leggTilFil(request, String(tilgang.sak.id), fil, innlogget.name);
+    if (lastetOppFraDokument) {
+      nyFil.lastetOppFraDokument = true;
+    }
     leggTilHendelse(request, tilgang.sak, "FIL_LASTET_OPP", undefined, {
       beskrivelse: nyFil.filnavn,
       opprettetAvNavn: innlogget.name,

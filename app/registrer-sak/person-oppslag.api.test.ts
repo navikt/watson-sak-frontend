@@ -30,18 +30,22 @@ vi.mock("./person-oppslag.mock.server", () => ({
   slaOppPerson: slaOppPersonMockServerMock,
 }));
 
-function lagRequest(fnr: string) {
+function lagRequest(fnr: string, erFlytting = false) {
   const formData = new FormData();
   formData.set("fnr", fnr);
+  if (erFlytting) {
+    formData.set("legacyPid", "100245");
+    formData.set("legacyKilde", "UTREDNING");
+  }
   return new Request("http://localhost/api/registrer-sak/person-oppslag", {
     method: "POST",
     body: formData,
   });
 }
 
-async function runAction(fnr: string) {
+async function runAction(fnr: string, erFlytting = false) {
   const { action } = await import("./person-oppslag.api");
-  const request = lagRequest(fnr);
+  const request = lagRequest(fnr, erFlytting);
   return action({ request });
 }
 
@@ -118,6 +122,100 @@ describe("person-oppslag action", () => {
       expect(response.status).toBe(403);
       expect(json.feil).toBe("Du har ikke tilgang til å opprette sak på denne personen");
     });
+
+    it.each(["10987654321", "41987654321"])(
+      "Access-oppslag på historisk nummer %s viser gjeldende nummer og varsel",
+      async (historiskIdent) => {
+        slåOppPersonMock.mockResolvedValue({
+          type: "success",
+          person: {
+            navn: "Testperson",
+            personIdent: "12345678901",
+            alder: 30,
+            adresseskjermet: false,
+            kanOppretteSak: true,
+          },
+        });
+
+        const response = await runAction(historiskIdent, true);
+        const json = await response.json();
+
+        expect(response.status).toBe(200);
+        expect(json.person.personnummer.replace(/\s/g, "")).toBe("12345678901");
+        expect(json.søktMedHistoriskIdent).toBe(true);
+        expect(søkKontrollsakerMock).toHaveBeenCalledWith("token-123", "12345678901", 1, 100);
+      },
+    );
+
+    it("Access-oppslag uten tilgang på gjeldende nummer returnerer ingen personopplysninger eller saker", async () => {
+      slåOppPersonMock.mockResolvedValue({
+        type: "success",
+        person: {
+          navn: "Testperson",
+          personIdent: "12345678901",
+          alder: 30,
+          adresseskjermet: false,
+          kanOppretteSak: false,
+        },
+      });
+
+      const response = await runAction("10987654321", true);
+
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({
+        feil: "Du har ikke tilgang til å opprette sak på denne personen",
+      });
+      expect(søkKontrollsakerMock).not.toHaveBeenCalled();
+    });
+
+    it("ordinært oppslag beholder personkort og sperret skjema når sak ikke kan opprettes", async () => {
+      slåOppPersonMock.mockResolvedValue({
+        type: "success",
+        person: {
+          navn: "Testperson",
+          personIdent: "12345678901",
+          alder: 30,
+          adresseskjermet: false,
+          kanOppretteSak: false,
+        },
+      });
+
+      const response = await runAction("10987654321");
+      expect(response.status).toBe(200);
+      expect((await response.json()).person.kanOppretteSak).toBe(false);
+    });
+
+    it("Access-oppslag gjenbruker person-ikke-funnet uten persondata", async () => {
+      slåOppPersonMock.mockResolvedValue({ type: "ikke-funnet" });
+      const response = await runAction("10987654321", true);
+      expect(await response.json()).toEqual({ person: null, eksisterendeSaker: [] });
+      expect(søkKontrollsakerMock).not.toHaveBeenCalled();
+    });
+
+    it.each(["baksystem", "nettverk"])(
+      "Access-oppslag gjenbruker teknisk feilhåndtering ved feil i %s",
+      async (feiltype) => {
+        if (feiltype === "baksystem") {
+          slåOppPersonMock.mockResolvedValue({ type: "feil", melding: "Baksystem utilgjengelig" });
+        } else {
+          slåOppPersonMock.mockRejectedValue(new Error("Nettverk utilgjengelig"));
+        }
+
+        const response = await runAction("10987654321", true);
+        const json = await response.json();
+
+        expect(response.status).toBe(500);
+        expect(json).toMatchObject({
+          ok: false,
+          teknisk: true,
+          feil: "Det oppstod en teknisk feil.",
+        });
+        expect(json.feilId).toEqual(expect.any(String));
+        expect(json).not.toHaveProperty("person");
+        expect(json).not.toHaveProperty("eksisterendeSaker");
+        expect(søkKontrollsakerMock).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe("mot mockdata", () => {

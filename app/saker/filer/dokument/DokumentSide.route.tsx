@@ -34,6 +34,7 @@ import { action, loader } from "./DokumentSide.server";
 import { SlettDokumentModal } from "./SlettDokumentModal";
 import { useAutolagring, type Autolagringsdata, type LagreStatus } from "./useAutolagring";
 import { useDokumentSletting } from "./useDokumentSletting";
+import { HolmesSaksdetaljAvvist } from "~/saker/komponenter/HolmesSaksdetaljSperre";
 
 export { action, loader };
 
@@ -610,6 +611,13 @@ export default function DokumentSide() {
 
 export function ErrorBoundary({ error }: { error: unknown }) {
   const { sakId } = useParams();
+  if (
+    isRouteErrorResponse(error) &&
+    error.status === 403 &&
+    error.data?.avvisningsgrunn === "HOLMES_LESEBRUKER"
+  ) {
+    return <HolmesSaksdetaljAvvist />;
+  }
   if (
     isRouteErrorResponse(error) &&
     error.status === 404 &&

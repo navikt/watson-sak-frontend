@@ -200,6 +200,46 @@ describe("FilTre", () => {
     expect(screen.getByText("Filendelsen .pdf beholdes.")).toBeDefined();
   });
 
+  it("viser tegnteller uten å klippe mappenavn over maksgrensen", async () => {
+    await renderSeksjon({
+      mapper: ["Bank"],
+      filer: [],
+      sakId: "SAK-1",
+      redigerbar: true,
+    });
+
+    await velgIMeny("mappen Bank", "Gi nytt navn");
+    const felt = screen.getByRole("textbox", { name: "Mappenavn" }) as HTMLInputElement;
+    fireEvent.change(felt, { target: { value: "" } });
+    expect(screen.getByText("100 tegn igjen")).toBeDefined();
+    expect(felt.getAttribute("maxLength")).toBeNull();
+
+    fireEvent.change(felt, { target: { value: "x".repeat(101) } });
+
+    expect(screen.getByText("1 tegn for mye")).toBeDefined();
+    expect(felt.value).toHaveLength(101);
+  });
+
+  it("viser tegnteller uten å klippe filnavn over maksgrensen", async () => {
+    await renderSeksjon({
+      filer: mockFiler,
+      sakId: "SAK-1",
+      kanEndreMapper: true,
+      kanEndreFiler: true,
+    });
+
+    await velgIMeny("anmeldelse.pdf", "Gi nytt navn");
+    const felt = screen.getByRole("textbox", { name: "Filnavn" }) as HTMLInputElement;
+    fireEvent.change(felt, { target: { value: "" } });
+    expect(screen.getByText("200 tegn igjen")).toBeDefined();
+    expect(felt.getAttribute("maxLength")).toBeNull();
+
+    fireEvent.change(felt, { target: { value: "x".repeat(201) } });
+
+    expect(screen.getByText("1 tegn for mye")).toBeDefined();
+    expect(felt.value).toHaveLength(201);
+  });
+
   it("viser teknisk feilmelding ved endring av mappenavn uten å lukke modal eller tømme navnet", async () => {
     svarFraMappehandling = { ok: false, teknisk: true, usikker: false, feilId: "feil-123" };
     await renderSeksjon({

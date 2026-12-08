@@ -17,7 +17,14 @@ describe("håndterFeil", () => {
     const feil = await håndterFeil(respons, "Kunne ikke hente sak").catch((e: unknown) => e);
 
     expect(JSON.stringify(error.mock.calls)).not.toContain("12345678901");
-    expect(error).toHaveBeenCalledWith("Kunne ikke hente sak — status 500");
+    expect(error).toHaveBeenCalledWith(
+      "Teknisk feil",
+      expect.objectContaining({
+        operasjon: "Kunne ikke hente sak",
+        status: 500,
+        feilId: expect.any(String),
+      }),
+    );
     expect(feil).toBeInstanceOf(BackendFeilException);
     expect((feil as BackendFeilException).message).toBe("Fant ikke person 12345678901");
   });

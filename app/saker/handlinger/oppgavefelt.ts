@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const OPPGAVE_BESKRIVELSE_MAKS_TEGN = 2500;
+
 /**
  * Skjult felt som `OppgaveSkjema` setter til «nei» når temaet ikke har gjelderverdier i Gosys.
  * Da skjules feltet, og oppgaven opprettes uten behandlingstema.
@@ -14,7 +16,14 @@ export const oppgavefeltObjekt = z.object({
   behandlendeEnhet: z.string({ error: "Velg behandlende enhet" }).min(1, "Velg behandlende enhet"),
   gjelderverdi: z.string().optional(),
   [gjelderverdiPåkrevdFelt]: z.string().optional(),
-  beskrivelse: z.string({ error: "Skriv en beskrivelse" }).trim().min(1, "Skriv en beskrivelse"),
+  beskrivelse: z
+    .string({ error: "Skriv en beskrivelse" })
+    .trim()
+    .min(1, "Skriv en beskrivelse")
+    .max(
+      OPPGAVE_BESKRIVELSE_MAKS_TEGN,
+      `Beskrivelsen kan ikke være lengre enn ${OPPGAVE_BESKRIVELSE_MAKS_TEGN} tegn`,
+    ),
 });
 
 /** Gjelderverdi er påkrevd, med mindre temaet ikke har noen gjelderverdier å velge mellom. */

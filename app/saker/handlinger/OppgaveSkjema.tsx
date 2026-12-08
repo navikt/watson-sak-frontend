@@ -13,7 +13,7 @@ import {
 } from "@navikt/ds-react";
 import { formaterTilIsoDato } from "~/utils/date-utils";
 import { behandlendeEnheter } from "./behandlendeEnheter";
-import { gjelderverdiPåkrevdFelt } from "./oppgavefelt";
+import { gjelderverdiPåkrevdFelt, OPPGAVE_BESKRIVELSE_MAKS_TEGN } from "./oppgavefelt";
 import { prioritetValg } from "./opprett-formatering";
 import type { OppgavekodeverkTilstand } from "./useOppgavekodeverk";
 
@@ -186,6 +186,7 @@ export function OppgaveSkjema({ fields, kodeverk, onPrøvIgjen }: OppgaveSkjemaP
         name={fields.beskrivelse.name}
         defaultValue={fields.beskrivelse.initialValue}
         label="Beskrivelse"
+        maxLength={OPPGAVE_BESKRIVELSE_MAKS_TEGN}
         error={fields.beskrivelse.errors?.[0]}
         minRows={2}
         maxRows={5}
