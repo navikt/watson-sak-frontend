@@ -10,24 +10,13 @@ const gyldig = {
 };
 
 describe("oppgavefeltSkjema", () => {
-  it("krever gjelderverdi som standard", () => {
-    const resultat = oppgavefeltSkjema.safeParse(gyldig);
-
-    expect(resultat.error?.issues).toEqual([
-      expect.objectContaining({ path: ["gjelderverdi"], message: "Velg gjelderverdi" }),
-    ]);
+  it("godtar manglende gjelderverdi", () => {
+    expect(oppgavefeltSkjema.safeParse(gyldig).success).toBe(true);
   });
 
-  it("godtar gjelderverdi når temaet har gjelderverdier", () => {
-    expect(
-      oppgavefeltSkjema.safeParse({ ...gyldig, gjelderverdi: "ab0356", gjelderverdiPåkrevd: "ja" })
-        .success,
-    ).toBe(true);
-  });
-
-  it("godtar manglende gjelderverdi når temaet ikke har gjelderverdier", () => {
-    expect(oppgavefeltSkjema.safeParse({ ...gyldig, gjelderverdiPåkrevd: "nei" }).success).toBe(
-      true,
+  it("beholder valgt gjelderverdi", () => {
+    expect(oppgavefeltSkjema.parse({ ...gyldig, gjelderverdi: "ab0356" }).gjelderverdi).toBe(
+      "ab0356",
     );
   });
 
@@ -36,7 +25,6 @@ describe("oppgavefeltSkjema", () => {
       oppgavefeltSkjema.safeParse({
         ...gyldig,
         beskrivelse: "a".repeat(2500),
-        gjelderverdiPåkrevd: "nei",
       }).success,
     ).toBe(true);
   });
@@ -45,7 +33,6 @@ describe("oppgavefeltSkjema", () => {
     const resultat = oppgavefeltSkjema.safeParse({
       ...gyldig,
       beskrivelse: "a".repeat(2501),
-      gjelderverdiPåkrevd: "nei",
     });
 
     expect(resultat.error?.issues).toEqual([

@@ -292,7 +292,7 @@ describe("henlegg utredning med notat", () => {
     await screen.findByRole("dialog", { name: "Knytt oppgave til orienteringsnotat" });
   }
 
-  function fyllOppgaveskjema() {
+  function fyllOppgaveskjema(gjelderverdi = "ab0356") {
     const settSkjult = (navn: string, verdi: string) =>
       fireEvent.change(document.querySelector(`input[name="${navn}"]`) as HTMLInputElement, {
         target: { value: verdi },
@@ -301,7 +301,7 @@ describe("henlegg utredning med notat", () => {
     fireEvent.change(screen.getByLabelText("Prioritet"), { target: { value: "HOY" } });
     settSkjult("frist", "2026-12-01");
     settSkjult("behandlendeEnhet", "4100");
-    settSkjult("gjelderverdi", "ab0356");
+    if (gjelderverdi) settSkjult("gjelderverdi", gjelderverdi);
     fireEvent.change(screen.getByLabelText("Beskrivelse"), { target: { value: "Følg opp" } });
   }
 
@@ -321,15 +321,17 @@ describe("henlegg utredning med notat", () => {
     expect(innsendinger("endre_steg_dialog")).toHaveLength(0);
   });
 
-  it("går videre til avslutning først når oppgaven er opprettet", async () => {
+  it("går videre til avslutning når oppgaven er opprettet uten gjelderverdi", async () => {
     await tilOppgaveskjema();
     svarPåHandling = () => ({ ok: true });
-    fyllOppgaveskjema();
+    expect(screen.getByLabelText("Gjelderverdi (valgfritt)")).toBeDefined();
+    fyllOppgaveskjema("");
     klikk("Arkiver oppgave og avslutt sak");
 
     expect(
       await screen.findByText("Oppgaven er opprettet og knyttet til orienteringsnotatet."),
     ).toBeDefined();
+    expect(innsendinger("opprett_oppgave")[0].get("gjelderverdi")).toBeFalsy();
     expect(screen.getByText("Tilgang til dokumenter og underlag")).toBeDefined();
     expect(screen.getByRole("button", { name: "Avbryt" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Knytt til oppgave" })).toBeNull();

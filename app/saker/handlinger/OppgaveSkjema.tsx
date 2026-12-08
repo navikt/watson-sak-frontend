@@ -13,7 +13,7 @@ import {
 } from "@navikt/ds-react";
 import { formaterTilIsoDato } from "~/utils/date-utils";
 import { behandlendeEnheter } from "./behandlendeEnheter";
-import { gjelderverdiPåkrevdFelt, OPPGAVE_BESKRIVELSE_MAKS_TEGN } from "./oppgavefelt";
+import { OPPGAVE_BESKRIVELSE_MAKS_TEGN } from "./oppgavefelt";
 import { prioritetValg } from "./opprett-formatering";
 import type { OppgavekodeverkTilstand } from "./useOppgavekodeverk";
 
@@ -157,11 +157,6 @@ export function OppgaveSkjema({ fields, kodeverk, onPrøvIgjen }: OppgaveSkjemaP
       />
 
       <input
-        type="hidden"
-        name={gjelderverdiPåkrevdFelt}
-        value={utenGjelderverdier ? "nei" : "ja"}
-      />
-      <input
         name={fields.gjelderverdi.name}
         defaultValue={fields.gjelderverdi.initialValue}
         hidden
@@ -170,7 +165,7 @@ export function OppgaveSkjema({ fields, kodeverk, onPrøvIgjen }: OppgaveSkjemaP
       />
       {!utenGjelderverdier && (
         <UNSAFE_Combobox
-          label="Gjelderverdi"
+          label="Gjelderverdi (valgfritt)"
           description={kodeverkHjelpetekst}
           disabled={kodeverk.status !== "ok"}
           options={gjelderverdier}
