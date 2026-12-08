@@ -38,11 +38,30 @@ export default function PersonvernSide() {
         </div>
 
         <Heading level="2" size="medium" spacing>
-          Funksjonelle cookies
+          Brukerundersøkelser (Lumi)
+        </Heading>
+        <BodyLong spacing>
+          Vi bruker Navs interne verktøy Lumi til frivillige brukerundersøkelser i Watson Sak.
+          Tilbakemeldingene bruker vi til å forbedre løsningen.
+        </BodyLong>
+        <BodyLong spacing>
+          Vi lagrer svarene uten navn og Nav-ident, og sletter dem automatisk etter tolv måneder.
+        </BodyLong>
+        <BodyLong spacing>
+          Ikke skriv personopplysninger eller opplysninger som kan identifisere en sak eller en
+          person i fritekstfeltet.
+        </BodyLong>
+
+        <Heading level="2" size="medium" spacing>
+          Funksjonelle cookies og lokal lagring
         </Heading>
         <BodyLong spacing>
           Løsningen bruker cookies for å holde styr på hvilket tema du har valgt som bruker. Denne
           cookien lagres i opptil et år, gitt at du velger et tema eksplisitt.
+        </BodyLong>
+        <BodyLong spacing>
+          Vi bruker nettleserens lokale lagring (<code>localStorage</code>) til å huske om du har
+          svart på eller lukket en brukerundersøkelse, slik at den ikke vises på nytt.
         </BodyLong>
         <Heading level="2" size="medium" spacing>
           Spørsmål?

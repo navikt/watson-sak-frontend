@@ -1,8 +1,11 @@
+import { z } from "zod";
 import { data } from "react-router";
 import { hentInnloggetBruker } from "~/auth/innlogget-bruker.server";
-import { erUtloggetFeil } from "~/auth/session-utløpt.server";
-import { env } from "~/config/env.server";
+import { getBackendOboToken } from "~/auth/access-token";
+import { erUtloggetFeil, kastHvisUtlogget } from "~/auth/session-utløpt.server";
+import { BACKEND_API_URL, env } from "~/config/env.server";
 import { logger } from "~/logging/logging";
+import { sti } from "~/saker/sti-param.server";
 import {
   hentMigreringsAnsatte,
   hentMigreringsliste,
@@ -16,12 +19,54 @@ import { migreringErÅpen } from "./miljo";
 import {
   INGEN_MOTTAKERE,
   MIGRERING_SIDESTORRELSE,
+  type AlleredeFlyttetForhandsvisning,
   type MigreringAnsatt,
   type MigreringMottakere,
   type MigreringSide,
 } from "./types";
 
 const TOM_SIDE: MigreringSide = { kandidater: [], side: 1, totalSider: 0, totalAntall: 0 };
+
+const forhandsvisningSchema = z.object({
+  sakId: z.number(),
+  navn: z.string().nullable(),
+  personIdent: z.string(),
+  opprettet: z.string(),
+  nyOpprettet: z.string().nullable(),
+  legacyPid: z.string().nullable(),
+  nyLegacyPid: z.string(),
+});
+
+async function kallAlleredeFlyttet(
+  request: Request,
+  kandidatId: string,
+  sakId: string,
+  metode: "GET" | "POST",
+): Promise<Response> {
+  if (!BACKEND_API_URL) throw new Error("Mangler lokal backend-url for migreringslisten.");
+  const token = await getBackendOboToken(request);
+  const path =
+    metode === "GET"
+      ? sti`/api/v1/migrering/kandidater/${kandidatId}/allerede-flyttet/${sakId}`
+      : sti`/api/v1/migrering/kandidater/${kandidatId}/allerede-flyttet`;
+  const url = `${BACKEND_API_URL}${path}`;
+  return fetch(url, {
+    method: metode,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/json",
+      ...(metode === "POST" ? { "Content-Type": "application/json" } : {}),
+    },
+    ...(metode === "POST" ? { body: JSON.stringify({ sakId: Number(sakId) }) } : {}),
+  });
+}
+
+function feilstatus(response: Response, operasjon: string): 404 | 409 | "feil" {
+  kastHvisUtlogget(response);
+  if (response.status >= 500) throw response;
+  logger.error(`Kunne ikke ${operasjon} som allerede flyttet`, { status: response.status });
+  return response.status === 404 || response.status === 409 ? response.status : "feil";
+}
 
 /** Henter én side. Hvis siden er forbi siste side (for eksempel etter at saker er flyttet), vises siste side. */
 async function hentListe(
@@ -129,6 +174,37 @@ export function httpMigreringKilde(request: Request): MigreringKilde {
         }
         throw feil;
       }
+    },
+
+    async forhandsvisAlleredeFlyttet(
+      kandidatId: string,
+      sakId: string,
+    ): Promise<
+      { ok: true; data: AlleredeFlyttetForhandsvisning } | { ok: false; status: 404 | 409 | "feil" }
+    > {
+      if (!migreringErÅpen(env.ENVIRONMENT)) {
+        return { ok: false, status: 404 };
+      }
+      const response = await kallAlleredeFlyttet(request, kandidatId, sakId, "GET");
+      if (!response.ok) return { ok: false, status: feilstatus(response, "forhåndsvise sak") };
+      const parsed = forhandsvisningSchema.safeParse(await response.json());
+      if (!parsed.success) {
+        logger.error("Ugyldig svar fra allerede-flyttet-API");
+        return { ok: false, status: "feil" };
+      }
+      return { ok: true, data: parsed.data };
+    },
+
+    async markerAlleredeFlyttet(
+      kandidatId: string,
+      sakId: string,
+    ): Promise<{ ok: true } | { ok: false; status: 404 | 409 | "feil" }> {
+      if (!migreringErÅpen(env.ENVIRONMENT)) {
+        return { ok: false, status: 404 };
+      }
+      const response = await kallAlleredeFlyttet(request, kandidatId, sakId, "POST");
+      if (!response.ok) return { ok: false, status: feilstatus(response, "markere sak") };
+      return { ok: true };
     },
   };
 }

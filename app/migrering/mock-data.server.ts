@@ -1,9 +1,33 @@
 import type {
+  AlleredeFlyttetForhandsvisning,
   MigreringAnsatt,
   MigreringKandidat,
   MigreringMottakere,
   Migreringsstatus,
 } from "./types";
+
+export function lagMockAlleredeFlyttetForhandsvisning(
+  kandidat: Pick<MigreringKandidat, "pid" | "referansedato">,
+  sak: {
+    id: number;
+    personNavn: string;
+    personIdent: string;
+    opprettet: string;
+    legacyPid?: string | null;
+  },
+): AlleredeFlyttetForhandsvisning | null {
+  if (!kandidat.pid) return null;
+  return {
+    sakId: sak.id,
+    navn: sak.personNavn,
+    personIdent: sak.personIdent,
+    opprettet: sak.opprettet,
+    // Uten Access-dato beholder saken sin opprettet-dato, slik backend gjør.
+    nyOpprettet: kandidat.referansedato ?? null,
+    legacyPid: sak.legacyPid ?? "",
+    nyLegacyPid: kandidat.pid,
+  };
+}
 
 // Syntetiske visningseksempler uten reelle FNR. Dekker alle 6 kategorier iht 2.a frosset kontrakt.
 function utredningsfelter(

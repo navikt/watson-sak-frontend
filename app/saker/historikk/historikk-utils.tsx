@@ -32,7 +32,7 @@ import {
 } from "~/saker/visning";
 import { POLITIDISTRIKTER } from "~/saker/politidistrikter";
 import { formaterSteg } from "~/saker/visning";
-import { NORSK_TIDSSONE } from "~/utils/date-utils";
+import { formaterDato, NORSK_TIDSSONE } from "~/utils/date-utils";
 import type { SakHendelse } from "./typer";
 
 export function erManuellHendelse(hendelse: SakHendelse): boolean {
@@ -391,6 +391,8 @@ export function hendelseTittel(hendelse: SakHendelse, forrigeHendelse?: SakHende
       return "Opprettet i Watson";
     case "MIGRERING_FULLFORT":
       return "Saken er ferdig flyttet";
+    case "MIGRERING_ALLEREDE_FLYTTET":
+      return "Koblet til sak i Access";
     default:
       return hendelse.hendelsesType;
   }
@@ -411,6 +413,12 @@ export function hendelseBeskrivelse(
     hendelse.hendelsesType === "MIGRERING_FULLFORT"
   ) {
     return null;
+  }
+
+  if (hendelse.hendelsesType === "MIGRERING_ALLEREDE_FLYTTET") {
+    return hendelse.opprettetIAccess
+      ? `Opprinnelig opprettet i Access ${formaterDato(hendelse.opprettetIAccess)}`
+      : null;
   }
 
   if (hendelse.hendelsesType === "SAK_OVERFORT") {
@@ -675,6 +683,7 @@ export function HendelseBullet({ hendelse }: { hendelse: SakHendelse }) {
     case "MIGRERING_PABEGYNT":
       return <FilesIcon {...iconProps} />;
     case "MIGRERING_FULLFORT":
+    case "MIGRERING_ALLEREDE_FLYTTET":
       return <CheckmarkCircleIcon {...iconProps} />;
     default:
       return <ClockIcon {...iconProps} />;

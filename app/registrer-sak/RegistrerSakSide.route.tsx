@@ -138,6 +138,10 @@ export default function OpprettSakSide() {
     if (!forhåndsutfyltFnr) return;
     const formData = new FormData();
     formData.set("fnr", forhåndsutfyltFnr);
+    if (legacyPid && legacyKilde) {
+      formData.set("legacyPid", legacyPid);
+      formData.set("legacyKilde", legacyKilde);
+    }
     personFetcher.submit(formData, {
       method: "post",
       action: RouteConfig.API.PERSON_OPPSLAG,
@@ -300,6 +304,7 @@ export default function OpprettSakSide() {
           person={person}
           søktMedHistoriskIdent={søktMedHistoriskIdent}
           legacyPid={legacyPid ?? undefined}
+          legacyKilde={legacyKilde ?? undefined}
           skjemaSperret={skjemaSperret}
           sisteSak={sisteSak}
           formaterDato={formaterDato}

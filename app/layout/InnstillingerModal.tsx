@@ -1,7 +1,17 @@
-import { CogIcon } from "@navikt/aksel-icons";
-import { BodyLong, Button, Modal, Radio, RadioGroup, Switch, VStack } from "@navikt/ds-react";
+import { ChatIcon, CogIcon } from "@navikt/aksel-icons";
+import {
+  BodyLong,
+  Button,
+  Heading,
+  Modal,
+  Radio,
+  RadioGroup,
+  Switch,
+  VStack,
+} from "@navikt/ds-react";
 import { sporHendelse } from "~/analytics/analytics";
 import type { Preferences } from "~/preferanser/PreferencesCookie";
+import { useTilbakemelding } from "~/tilbakemelding/TilbakemeldingContext";
 
 interface InnstillingerModalProps {
   erApen: boolean;
@@ -19,6 +29,8 @@ export function InnstillingerModal({
   preferences,
   onPreferenceChange,
 }: InnstillingerModalProps) {
+  const { tilgjengeligeForInnstillinger, apneUndersokelse } = useTilbakemelding();
+
   function sporOgEndrePreferanse<K extends keyof Preferences>(key: K, value: Preferences[K]) {
     sporHendelse("innstillinger endret", { innstilling: key, verdi: value });
     onPreferenceChange(key, value);
@@ -69,6 +81,32 @@ export function InnstillingerModal({
               Få veiledning om funksjoner du møter i Watson Sak.
             </BodyLong>
           </VStack>
+
+          {tilgjengeligeForInnstillinger.length > 0 && (
+            <VStack gap="space-4" className="border-t border-ax-border-neutral-subtle pt-4">
+              <Heading level="3" size="xsmall">
+                Tilbakemelding
+              </Heading>
+              {tilgjengeligeForInnstillinger.map((undersokelse) => (
+                <VStack key={undersokelse.surveyId} gap="space-2">
+                  <BodyLong size="small">{undersokelse.beskrivelse}</BodyLong>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="small"
+                    className="self-start"
+                    icon={<ChatIcon aria-hidden />}
+                    onClick={() => {
+                      onClose();
+                      apneUndersokelse(undersokelse.surveyId);
+                    }}
+                  >
+                    {undersokelse.tittel}
+                  </Button>
+                </VStack>
+              ))}
+            </VStack>
+          )}
         </VStack>
       </Modal.Body>
       <Modal.Footer>

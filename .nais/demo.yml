@@ -63,3 +63,5 @@ spec:
       value: demo
     - name: APP_VERSION
       value: {{APP_VERSION}}
+    - name: APP_ORIGINS
+      value: https://watson-sak-demo.ekstern.dev.nav.no

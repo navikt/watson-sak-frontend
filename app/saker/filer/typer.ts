@@ -32,6 +32,8 @@ export type FilResponse = {
   arkivertFraFilId?: string | null;
   /** Mappestien filen ligger i, f.eks. «Bank/Kontoutskrifter». Null/undefined betyr rotnivå. */
   mappe?: string | null;
+  /** Satt når filen ble lastet opp fra dokumenteditoren som bilde. */
+  lastetOppFraDokument?: boolean;
 };
 
 /** En mappe i Filer-området. Stien er full sti fra rot, med «/» mellom nivåene. */

@@ -29,6 +29,7 @@ type Props = {
   person: Person | null;
   søktMedHistoriskIdent: boolean;
   legacyPid?: string;
+  legacyKilde?: string;
   skjemaSperret: boolean;
   sisteSak: EksisterendeSak | undefined;
   formaterDato: (iso: string) => string;
@@ -67,6 +68,7 @@ export function PersonOppslag({
   person,
   søktMedHistoriskIdent,
   legacyPid,
+  legacyKilde,
   skjemaSperret,
   sisteSak,
   formaterDato,
@@ -83,6 +85,12 @@ export function PersonOppslag({
         className="mb-6"
         onSubmit={onPersonOppslag}
       >
+        {legacyPid && legacyKilde && (
+          <>
+            <input type="hidden" name="legacyPid" value={legacyPid} />
+            <input type="hidden" name="legacyKilde" value={legacyKilde} />
+          </>
+        )}
         <FødselsnummerSøkefelt
           label="Fødsels- eller d-nummer"
           hideLabel={false}

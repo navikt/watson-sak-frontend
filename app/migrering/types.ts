@@ -2,6 +2,8 @@ export type Migreringskilde = "UTREDNING" | "SV" | "NKA_DAGPENGER" | "NKA_AAP";
 
 export type Migreringsstatus = "IKKE_PABEGYNT" | "UNDER_MIGRERING" | "FULLSTENDIG";
 
+type MigreringFullfortType = "FLYTTET" | "ALLEREDE_FLYTTET";
+
 export const MIGRERINGSSTATUSER: readonly Migreringsstatus[] = [
   "IKKE_PABEGYNT",
   "UNDER_MIGRERING",
@@ -45,6 +47,7 @@ export interface MigreringKandidat {
   legacyPid: string;
   // Bare eksplisitt status fra et godkjent grunnlag. Sak opprettet betyr ikke ferdig migrert.
   migreringsstatus?: Migreringsstatus;
+  fullfortType?: MigreringFullfortType | null;
   kategori: MigreringKategori;
   navn: string;
   ansvar:
@@ -69,6 +72,16 @@ export interface MigreringKandidat {
    * UTEN_ANSVARLIG/LOGGTREFF (se avsnitt 10 i migrering-avklaringer.md).
    */
   personIdent?: string | null;
+}
+
+export interface AlleredeFlyttetForhandsvisning {
+  sakId: number;
+  navn: string | null;
+  personIdent: string;
+  opprettet: string;
+  nyOpprettet: string | null;
+  legacyPid: string | null;
+  nyLegacyPid: string;
 }
 
 /** Én side med kandidater. `side` er 1-basert. */
@@ -116,7 +129,10 @@ export interface MigreringFilter {
   ansvarlig: string | null;
 }
 
-export const INGEN_MOTTAKERE: MigreringMottakere = { enheter: [], mottakere: [] };
+export const INGEN_MOTTAKERE: MigreringMottakere = {
+  enheter: [],
+  mottakere: [],
+};
 
 export interface MigreringLister {
   /** Egne kandidater. For ledere også ansattes, med personident når ansvaret er bekreftet. */
