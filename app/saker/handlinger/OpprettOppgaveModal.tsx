@@ -5,7 +5,6 @@ import {
   BodyShort,
   Box,
   Button,
-  Fieldset,
   HGrid,
   InfoCard,
   Loader,
@@ -25,23 +24,23 @@ import type { ArkivOversikt } from "~/saker/arkiv/useArkivJournalposter";
 import { getSaksreferanse } from "~/saker/id";
 import { formaterDato } from "~/utils/date-utils";
 import { OppgaveSkjema } from "./OppgaveSkjema";
-import { oppgavefeltSkjema } from "./oppgavefelt";
-import {
-  formaterOppgavePrioritet,
-  formaterOppgavetype,
-  SammendragRad,
-} from "./opprett-formatering";
+import { krevGjelderverdi, oppgavefeltObjekt } from "./oppgavefelt";
+import { formaterOppgavePrioritet, SammendragRad } from "./opprett-formatering";
 import { SuksessVisning } from "./SuksessVisning";
+import { finnOppgavetypenavn } from "./oppgavetypenavn";
 import { erTema, formaterTema, temaSkjema } from "./tema";
 import { TemaVelger } from "./TemaVelger";
 import { useOppgavekodeverk } from "./useOppgavekodeverk";
 
-const opprettOppgaveSkjema = oppgavefeltSkjema.extend({
-  tema: temaSkjema,
-  journalpostId: z
-    .string({ error: "Velg journalførte dokumenter" })
-    .min(1, "Velg journalførte dokumenter"),
-});
+const utenDokument = "uten-dokument";
+const dokumentvalgFeil = "Velg om oppgaven skal knyttes til et dokument";
+
+const opprettOppgaveSkjema = oppgavefeltObjekt
+  .extend({
+    tema: temaSkjema,
+    journalpostId: z.string({ error: dokumentvalgFeil }).min(1, dokumentvalgFeil),
+  })
+  .superRefine(krevGjelderverdi);
 
 type Steg = "skjema" | "bekreft" | "suksess";
 
@@ -69,8 +68,12 @@ export function OpprettOppgaveModal({ sakId, åpen, onClose, arkiv }: OpprettOpp
     },
     shouldValidate: "onBlur",
     shouldRevalidate: "onInput",
-    onSubmit(event, { formData }) {
+    onSubmit(event) {
       event.preventDefault();
+      const formData = new FormData(event.currentTarget);
+      if (formData.get("journalpostId") === utenDokument) {
+        formData.delete("journalpostId");
+      }
       formData.set("handling", "opprett_oppgave");
       sporHendelse("oppgave bekreftelse vist");
       setFeilmelding(null);
@@ -124,7 +127,6 @@ export function OpprettOppgaveModal({ sakId, åpen, onClose, arkiv }: OpprettOpp
 
   const valgtTema = erTema(fields.tema.value) ? fields.tema.value : undefined;
   const { tilstand: kodeverk, prøvIgjen: hentKodeverkPåNytt } = useOppgavekodeverk(valgtTema);
-  const oppgavetyper = kodeverk.status === "ok" ? kodeverk.kodeverk.oppgavetyper : [];
   const gjelderverdier = kodeverk.status === "ok" ? kodeverk.kodeverk.gjelderverdier : [];
 
   const journalposter = arkivtilstand.status === "ok" ? arkivtilstand.journalposter : [];
@@ -136,7 +138,11 @@ export function OpprettOppgaveModal({ sakId, åpen, onClose, arkiv }: OpprettOpp
     if (!submitPågår.current || fetcher.state !== "idle") return;
 
     if (fetcher.data && "ok" in fetcher.data && fetcher.data.ok) {
-      sporHendelse("oppgave opprettet", { knyttetTil: "valgt journalpost" });
+      sporHendelse("oppgave opprettet", {
+        knyttetTil: innsendingFormData?.has("journalpostId")
+          ? "valgt journalpost"
+          : "uten dokumenttilknytning",
+      });
       setFeilmelding(null);
       setSteg("suksess");
     } else {
@@ -144,13 +150,12 @@ export function OpprettOppgaveModal({ sakId, åpen, onClose, arkiv }: OpprettOpp
       setSteg("bekreft");
     }
     submitPågår.current = false;
-  }, [fetcher.data, fetcher.state]);
+  }, [fetcher.data, fetcher.state, innsendingFormData]);
 
   return (
     <Modal
       open={åpen}
       onClose={handleLukk}
-      closeOnBackdropClick
       header={
         steg === "suksess"
           ? undefined
@@ -197,12 +202,10 @@ export function OpprettOppgaveModal({ sakId, åpen, onClose, arkiv }: OpprettOpp
                   />
                   <SammendragRad
                     label="Type"
-                    verdi={
-                      oppgavetyper.find(
-                        (type) => type.oppgavetype === innsendingFormData.get("oppgavetype"),
-                      )?.term ??
-                      formaterOppgavetype(innsendingFormData.get("oppgavetype")?.toString() ?? "")
-                    }
+                    verdi={finnOppgavetypenavn(
+                      innsendingFormData.get("oppgavetype")?.toString() ?? "",
+                      kodeverk.status === "ok" ? kodeverk.kodeverk : undefined,
+                    )}
                   />
                   <SammendragRad
                     label="Prioritet"
@@ -214,21 +217,27 @@ export function OpprettOppgaveModal({ sakId, åpen, onClose, arkiv }: OpprettOpp
                     label="Frist"
                     verdi={formaterDato(innsendingFormData.get("frist")?.toString() ?? "")}
                   />
-                  <SammendragRad
-                    label="Gjelderverdi"
-                    verdi={
-                      gjelderverdier.find(
-                        (valg) => valg.behandlingstema === innsendingFormData.get("gjelderverdi"),
-                      )?.behandlingstemaTerm ?? ""
-                    }
-                  />
+                  {innsendingFormData.get("gjelderverdi") ? (
+                    <SammendragRad
+                      label="Gjelderverdi"
+                      verdi={
+                        gjelderverdier.find(
+                          (valg) => valg.behandlingstema === innsendingFormData.get("gjelderverdi"),
+                        )?.behandlingstemaTerm ?? ""
+                      }
+                    />
+                  ) : null}
                   <SammendragRad
                     label="Beskrivelse"
                     verdi={innsendingFormData.get("beskrivelse")?.toString() ?? ""}
                   />
                   <SammendragRad
                     label="Journalføring"
-                    verdi={valgtJournalpost ? journalposttittel(valgtJournalpost) : ""}
+                    verdi={
+                      valgtJournalpost
+                        ? journalposttittel(valgtJournalpost)
+                        : "Ingen dokumenttilknytning"
+                    }
                   />
                 </HGrid>
               </Box>
@@ -305,10 +314,12 @@ function JournalpostValg({
   const legend = "Knytt til journalførte dokumenter i Gosys";
   const feil = felt.errors?.[0];
   const journalposter =
-    tilstand.status === "ok" ? tilstand.journalposter.filter(erGyldigJournalpost) : [];
+    kanSeArkiv && tilstand.status === "ok"
+      ? tilstand.journalposter.filter(erGyldigJournalpost)
+      : [];
+  let melding: ReactNode;
 
   if (!kanSeArkiv || tilstand.status !== "ok" || journalposter.length === 0) {
-    let melding: ReactNode;
     if (!kanSeArkiv) {
       melding = "Du har ikke tilgang til dokumentoversikten i Gosys for denne saken.";
     } else if (tilstand.status === "ikke-hentet" || tilstand.status === "laster") {
@@ -326,14 +337,8 @@ function JournalpostValg({
       );
     } else {
       melding =
-        "Saken har ingen journalførte dokumenter i Gosys. Arkiver dokumenter før du oppretter en oppgave.";
+        "Saken har ingen journalførte dokumenter i Gosys. Hvis du ønsker å knytte oppgaven til et dokument, må du arkivere dokumentet før du oppretter en oppgave.";
     }
-    return (
-      <Fieldset legend={legend} error={feil}>
-        <input name={felt.name} type="hidden" value="" />
-        {typeof melding === "string" ? <BodyShort size="small">{melding}</BodyShort> : melding}
-      </Fieldset>
-    );
   }
 
   return (
@@ -341,9 +346,11 @@ function JournalpostValg({
       key={felt.key}
       name={felt.name}
       legend={legend}
+      description={melding}
       error={feil}
-      defaultValue={felt.initialValue ?? ""}
+      defaultValue={felt.value ?? ""}
     >
+      <Radio value={utenDokument}>Opprett oppgave uten tilknytning til et dokument</Radio>
       {journalposter.map((journalpost) => (
         <Radio
           key={journalpost.journalpostId}

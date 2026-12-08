@@ -11,6 +11,7 @@ import {
   hendelseTittel,
   grupperHistorikkHendelser,
   lagForrigeHendelseKart,
+  utvidAutomatiskMigrertOpprettelse,
 } from "./historikk-utils";
 
 function lagHendelse(overrides: Partial<SakHendelse>): SakHendelse {
@@ -96,6 +97,26 @@ describe("hendelseBeskrivelse", () => {
     });
 
     expect(hendelseBeskrivelse(hendelse)).toBe("Type: Vurder dokument");
+  });
+
+  it("viser tilknyttet journalpost for opprettet oppgave", () => {
+    const hendelse = lagHendelse({
+      hendelsesType: "OPPGAVE_OPPRETTET",
+      tittel: "JFR",
+      tilknyttetJournalpostId: "453857",
+    });
+
+    expect(hendelseBeskrivelse(hendelse)).toBe("Type: Journalføring\nTilknyttet: 453857");
+  });
+
+  it("bruker oppgavetypenavn fra kodeverket når det er hentet", () => {
+    const hendelse = lagHendelse({ hendelsesType: "OPPGAVE_OPPRETTET", tittel: "VURD_BREV" });
+    const kodeverk = {
+      gjelderverdier: [],
+      oppgavetyper: [{ oppgavetype: "VURD_BREV", term: "Vurder brev" }],
+    };
+
+    expect(hendelseBeskrivelse(hendelse, undefined, kodeverk)).toBe("Type: Vurder brev");
   });
 
   it("viser hvilke saksdetaljer som ble oppdatert", () => {
@@ -205,9 +226,27 @@ describe("hendelseTittel", () => {
     expect(hendelseBeskrivelse(hendelse)).toBeNull();
   });
 
+  it("viser opprinnelig Access-dato for MIGRERING_ALLEREDE_FLYTTET", () => {
+    const hendelse = lagHendelse({
+      hendelsesType: "MIGRERING_ALLEREDE_FLYTTET",
+      beskrivelse: "Koblet til sak i Access",
+      opprettetIAccess: "2016-06-10",
+    });
+
+    expect(hendelseTittel(hendelse)).toBe("Koblet til sak i Access");
+    expect(hendelseBeskrivelse(hendelse)).toBe("Opprinnelig opprettet i Access 10. juni 2016");
+  });
+
+  it("viser ingen beskrivelse for MIGRERING_ALLEREDE_FLYTTET uten Access-dato", () => {
+    const hendelse = lagHendelse({ hendelsesType: "MIGRERING_ALLEREDE_FLYTTET" });
+
+    expect(hendelseBeskrivelse(hendelse)).toBeNull();
+  });
+
   it.each([
     ["MIGRERING_PABEGYNT", "Opprettet i Watson"],
     ["MIGRERING_FULLFORT", "Saken er ferdig flyttet"],
+    ["MIGRERING_ALLEREDE_FLYTTET", "Koblet til sak i Access"],
     ["SAK_FRISTILT", "Saksbehandler fjernet"],
     ["SAK_DELT", "Sak delt"],
     ["SAK_OVERFORT", "Saksbehandler endret"],
@@ -328,6 +367,47 @@ describe("erMigreringssakMedTilbakedatertOpprettelse", () => {
     ];
 
     expect(erMigreringssakMedTilbakedatertOpprettelse(hendelser)).toBe(false);
+  });
+});
+
+describe("utvidAutomatiskMigrertOpprettelse", () => {
+  it("legger til «Opprettet i Watson» med «Automatisk opprettet» og fjerner aktør på «Sak opprettet» for ACCESS_MIGRERING", () => {
+    const hendelser = [
+      lagHendelse({
+        hendelseId: "00000000-0000-0000-0000-000000000001",
+        hendelsesType: "SAK_OPPRETTET",
+        tidspunkt: "2020-03-31T10:15:00Z",
+        opprettetAvNavn: "ACCESS_MIGRERING",
+      }),
+    ];
+
+    const utvidet = utvidAutomatiskMigrertOpprettelse(hendelser);
+
+    expect(utvidet).toHaveLength(2);
+    expect(utvidet[0]).toMatchObject({
+      hendelseId: "00000000-0000-0000-0000-000000000001-migrert",
+      hendelsesType: "MIGRERING_PABEGYNT",
+      tidspunkt: "",
+      opprettetAvNavn: "Automatisk opprettet",
+    });
+    expect(hendelseTittel(utvidet[0])).toBe("Opprettet i Watson");
+    expect(utvidet[1]).toMatchObject({
+      hendelseId: "00000000-0000-0000-0000-000000000001",
+      hendelsesType: "SAK_OPPRETTET",
+      tidspunkt: "2020-03-31T10:15:00Z",
+      opprettetAvNavn: null,
+    });
+  });
+
+  it("endrer ingenting for vanlige opprettelseshendelser", () => {
+    const hendelser = [
+      lagHendelse({
+        hendelsesType: "SAK_OPPRETTET",
+        opprettetAvNavn: "Ola Nordmann",
+      }),
+    ];
+
+    expect(utvidAutomatiskMigrertOpprettelse(hendelser)).toBe(hendelser);
   });
 });
 
@@ -788,7 +868,7 @@ describe("SAK_STATUS_ENDRET (generisk hendelse fra backend for status- og arbeid
   it("viser statusendring uten forrigeHendelse som om alt er endret (bakoverkompatibelt)", () => {
     const hendelse = lagHendelse({ hendelsesType: "SAK_STATUS_ENDRET", steg: "POLITI" });
 
-    expect(hendelseTittel(hendelse)).toBe("Sak politi");
+    expect(hendelseTittel(hendelse)).toBe("Sak til politi");
     expect(hendelseBeskrivelse(hendelse)).toBe("Steg: Politi");
   });
 

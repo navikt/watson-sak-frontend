@@ -39,9 +39,17 @@ describe("rootLoader uten Unleash", () => {
 
     expect(Object.values(resultat.featureFlagg).every((verdi) => verdi === false)).toBe(true);
     expect(resultat.statusmelding).toBe(false);
+    expect(resultat.brukerAktivitet).toEqual({
+      harEgneSaker: false,
+      harOpprettetSak: false,
+      harFlyttetSak: false,
+    });
     expect(logger.error).toHaveBeenCalledWith(
-      "Teknisk feil: hente feature-flagg",
-      expect.objectContaining({ feilId: expect.stringMatching(/^[0-9a-f]{8}$/) }),
+      "Teknisk feil",
+      expect.objectContaining({
+        operasjon: "hente feature-flagg",
+        feilId: expect.stringMatching(/^[0-9a-f]{8}$/),
+      }),
     );
   });
 });

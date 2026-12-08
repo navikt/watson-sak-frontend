@@ -434,7 +434,7 @@ describe("SakDetaljSide loader — backend-sti", () => {
   });
 
   it.each(["AVVIST_HABILITET", "AVVIST_SKJERMING", "AVVIST_VERGE"] as const)(
-    "returnerer bare avvisningsgrunn ved detaljavslag %s før andre kall",
+    "returnerer bare avvisningsgrunn ved detaljavslag %s uten å hente flere saksdata",
     async (avvisningsgrunn) => {
       mockHentKontrollsakForDetalj.mockResolvedValueOnce({
         status: "avvist",
@@ -447,7 +447,7 @@ describe("SakDetaljSide loader — backend-sti", () => {
         init: { status: 403 },
       });
 
-      expect(mockHentInnloggetBruker).not.toHaveBeenCalled();
+      expect(mockHentInnloggetBruker).toHaveBeenCalledTimes(1);
       expect(mockHentHendelser).not.toHaveBeenCalled();
       expect(mockHentSaksbehandlere).not.toHaveBeenCalled();
       expect(mockHentFiler).not.toHaveBeenCalled();
@@ -457,6 +457,29 @@ describe("SakDetaljSide loader — backend-sti", () => {
       expect(mockHentMigreringskandidat).not.toHaveBeenCalled();
     },
   );
+
+  it("avviser Holmes før saksdetaljer eller seksjoner hentes fra backend", async () => {
+    mockHentInnloggetBruker.mockResolvedValueOnce({
+      preferredUsername: "z999999",
+      name: "Lesebruker",
+      navIdent: "Z999999",
+      enhet: "Team Holmes",
+      erLesebruker: true,
+    });
+    const { loader } = await import("./SakDetaljSide.server");
+
+    await expect(loader(lagLoaderArgs())).rejects.toMatchObject({
+      data: { avvisningsgrunn: "HOLMES_LESEBRUKER" },
+      init: { status: 403 },
+    });
+
+    expect(mockHentKontrollsakForDetalj).not.toHaveBeenCalled();
+    expect(mockHentHendelser).not.toHaveBeenCalled();
+    expect(mockHentSaksbehandlere).not.toHaveBeenCalled();
+    expect(mockHentFiler).not.toHaveBeenCalled();
+    expect(mockHentMapper).not.toHaveBeenCalled();
+    expect(mockHentTillatteHandlinger).not.toHaveBeenCalled();
+  });
 
   it("kaster 500 med feil-ID når saken ikke kan hentes, og 403 uendret", async () => {
     mockHentHendelser.mockResolvedValue([]);
@@ -1454,6 +1477,55 @@ describe("SakDetaljSide loader — backend-sti", () => {
     expect(resultat.andreSaker).toEqual([]);
     expect(resultat.andreSakerSide).toEqual({ side: 1, totalSider: 0 });
   });
+});
+
+describe("opprett oppgave med valgfri dokumenttilknytning — backend-sti", () => {
+  beforeEach(() => {
+    mockHentInnloggetBruker.mockResolvedValue({ navIdent: "Z999999", enhet: "4812" });
+    mockHentKontrollsak.mockResolvedValue({ ...grunnleggendeSak, steg: "UTREDNING" });
+    mockOpprettOppgave.mockReset().mockResolvedValue({ oppgaveId: 123 });
+  });
+
+  afterEach(() => vi.clearAllMocks());
+
+  it.each([undefined, "", "jp-1"])(
+    "sender journalpostId %s til API-klienten",
+    async (journalpostId) => {
+      const formData = new FormData();
+      for (const [navn, verdi] of Object.entries({
+        handling: "opprett_oppgave",
+        tema: "KTR",
+        behandlendeEnhet: "4100",
+        prioritet: "NORMAL",
+        frist: "2026-12-01",
+        beskrivelse: "Følg opp",
+        oppgavetype: "VURD_HENV",
+        gjelderverdi: "ab0356",
+      }))
+        formData.set(navn, verdi);
+      if (journalpostId !== undefined) formData.set("journalpostId", journalpostId);
+      const { action } = await import("./SakDetaljSide.server");
+
+      const resultat = await action({
+        request: new Request("http://localhost/saker/1", { method: "POST", body: formData }),
+        params: { sakId: "1" },
+      } as Parameters<typeof action>[0]);
+
+      expect(resultat).toEqual({ ok: true });
+      expect(mockOpprettOppgave).toHaveBeenCalledExactlyOnceWith(
+        "mock-token",
+        "1",
+        "KTR",
+        "4100",
+        "NORMAL",
+        "2026-12-01",
+        "Følg opp",
+        "VURD_HENV",
+        journalpostId || undefined,
+        "ab0356",
+      );
+    },
+  );
 });
 
 describe("henleggelsesnotater — backend-sti", () => {

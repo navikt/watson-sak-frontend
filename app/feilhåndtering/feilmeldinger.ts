@@ -141,6 +141,16 @@ export const INNSENDINGSFEIL = {
       "Last inn siden og se hvem saken er delt med før du prøver igjen.",
     ],
   ),
+  /** TH-193: henting endrer ingenting, så et nytt forsøk er trygt. */
+  hentAlleredeFlyttet: { tittel: "Vi fikk ikke hentet saken", tekst: PRØV },
+  /** TH-193 */
+  markerAlleredeFlyttet: varianter(
+    ["Vi fikk ikke koblet saken", PRØV],
+    [
+      "Vi vet ikke om saken ble koblet",
+      "Last inn siden og se om saken er merket som «Allerede flyttet» før du prøver igjen.",
+    ],
+  ),
   /** 20 */
   ferdigFlyttet: { tittel: "Vi fikk ikke merket saken som ferdig flyttet", tekst: PRØV },
   /** 21a */

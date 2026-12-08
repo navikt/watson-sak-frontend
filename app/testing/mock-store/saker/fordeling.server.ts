@@ -1,8 +1,11 @@
-import { kontrollsakResponseSchema, type KontrollsakResponse } from "~/saker/types.backend";
+import { visningsnavn } from "~/auth/visningsnavn";
+import { lagKontrollsakResponseSchema, type KontrollsakResponse } from "~/saker/types.backend";
 import { normaliserLegacyKontrollsak, oppdaterTilgjengeligeHandlinger } from "~/saker/mock-uuid";
 import { registrerTomtDokumentområdeForSak } from "~/testing/mock-store/dokumenter.server";
 import { berikLegacySakMedPerson, hentMockPersonNavn } from "~/testing/mock-store/personer.server";
 import type { MockState } from "~/testing/mock-store/session.server";
+
+const kontrollsakResponseSchema = lagKontrollsakResponseSchema(visningsnavn);
 
 const deltMedEksempel = [
   {
@@ -573,7 +576,7 @@ export function leggTilMockSakIFordeling(
       },
     },
     steg: "OPPRETTET",
-    status: null,
+    status: "AKTIV",
     kategori: nySak.kategori,
     kilde: nySak.kilde,
     misbruktype: nySak.misbruktype,

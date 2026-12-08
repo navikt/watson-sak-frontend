@@ -1,4 +1,33 @@
-import type { MigreringAnsatt, MigreringKandidat, Migreringsstatus } from "./types";
+import type {
+  AlleredeFlyttetForhandsvisning,
+  MigreringAnsatt,
+  MigreringKandidat,
+  MigreringMottakere,
+  Migreringsstatus,
+} from "./types";
+
+export function lagMockAlleredeFlyttetForhandsvisning(
+  kandidat: Pick<MigreringKandidat, "pid" | "referansedato">,
+  sak: {
+    id: number;
+    personNavn: string;
+    personIdent: string;
+    opprettet: string;
+    legacyPid?: string | null;
+  },
+): AlleredeFlyttetForhandsvisning | null {
+  if (!kandidat.pid) return null;
+  return {
+    sakId: sak.id,
+    navn: sak.personNavn,
+    personIdent: sak.personIdent,
+    opprettet: sak.opprettet,
+    // Uten Access-dato beholder saken sin opprettet-dato, slik backend gjør.
+    nyOpprettet: kandidat.referansedato ?? null,
+    legacyPid: sak.legacyPid ?? "",
+    nyLegacyPid: kandidat.pid,
+  };
+}
 
 // Syntetiske visningseksempler uten reelle FNR. Dekker alle 6 kategorier iht 2.a frosset kontrakt.
 function utredningsfelter(
@@ -305,6 +334,24 @@ export const MOCK_MIGRERING_ANSATTE: MigreringAnsatt[] = [
   { navIdent: "L900009", navn: "Vilde Vestby", enhetId: "gu301n", enhetNavn: "NAV Kontroll Vest" },
 ];
 
+/** Syntetiske saksbehandlere i alle enheter. Lederen kan flytte saker til hvem som helst av dem. */
+export const MOCK_MIGRERING_MOTTAKERE: MigreringMottakere = {
+  enheter: [
+    { id: "by295h", navn: "Analyse" },
+    { id: "hu424t", navn: "Nord" },
+    { id: "gu301n", navn: "Vest" },
+    { id: "ky153k", navn: "Øst" },
+  ],
+  mottakere: [
+    { navIdent: "L900002", navn: "Ulrikke Utrederson", enhetId: "ky153k", enhetNavn: "Øst" },
+    { navIdent: "L900003", navn: "Trine Trygdesen", enhetId: "ky153k", enhetNavn: "Øst" },
+    { navIdent: "L900009", navn: "Vilde Vestby", enhetId: "gu301n", enhetNavn: "Vest" },
+    { navIdent: "L900011", navn: "Nora Nordli", enhetId: "hu424t", enhetNavn: "Nord" },
+    { navIdent: "L900012", navn: "Nils Nordmo", enhetId: "hu424t", enhetNavn: "Nord" },
+    { navIdent: "L900013", navn: "Anja Analysesen", enhetId: "by295h", enhetNavn: "Analyse" },
+  ],
+};
+
 const ANSATT_KANDIDATER: ReadonlyArray<{
   pid: string;
   ansvarlig: string;
@@ -320,7 +367,7 @@ const ANSATT_KANDIDATER: ReadonlyArray<{
 ];
 
 /**
- * Syntetiske kandidater til lederens ansatte. Personident er aldri satt, slik som i backend.
+ * Syntetiske kandidater til lederens ansatte. Personident er satt fordi ansvaret er bekreftet, slik som i backend.
  * `tildelinger` overstyrer ansvarlig for kandidater som lederen har flyttet i denne økten.
  */
 export function hentMockAnsattKandidater(
@@ -350,6 +397,8 @@ export function hentMockAnsattKandidater(
       fase: "Utredning uten resultat",
       begrunnelse: "Syntetisk eksempel.",
       kildefelter: [],
+      // Syntetisk: dag 99 finnes ikke.
+      personIdent: `99${pid}999`,
     } satisfies MigreringKandidat;
   });
 }

@@ -86,6 +86,22 @@ describe("SaksinformasjonKort anmeldelsesfelter", () => {
     expect(saksreferanse.value).toBe("2026/12345");
   });
 
+  it("viser tegnteller uten å klippe politiets saksreferanse", () => {
+    renderKort(lagKontrollsak());
+
+    fireEvent.click(screen.getByRole("button", { name: "Endre saksinformasjon" }));
+
+    const saksreferanse = screen.getByLabelText("Politiets saksreferanse") as HTMLInputElement;
+    fireEvent.change(saksreferanse, { target: { value: "" } });
+    expect(screen.getByText("100 tegn igjen")).toBeDefined();
+
+    const forLangReferanse = "x".repeat(101);
+    fireEvent.change(saksreferanse, { target: { value: forLangReferanse } });
+    expect(screen.getByText("1 tegn for mye")).toBeDefined();
+    expect(saksreferanse.value).toBe(forLangReferanse);
+    expect(saksreferanse.getAttribute("maxlength")).toBeNull();
+  });
+
   it("beholder saksreferansen når politidistrikt og beløp endres", () => {
     renderKort(lagKontrollsak());
 

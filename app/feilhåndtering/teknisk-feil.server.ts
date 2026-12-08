@@ -1,5 +1,11 @@
 import { data } from "react-router";
+import { isSpanContextValid, trace } from "@opentelemetry/api";
 import { logger } from "~/logging/logging";
+
+type LoggetFeil = { feilId: string; utløperVed: number };
+const loggedeFeil = new WeakMap<object, Map<string, LoggetFeil>>();
+const FEIL_ID_LEVETID_MS = 5 * 60_000;
+const MAKS_SPANS_PER_FEIL = 64;
 
 /**
  * En feil saksbehandleren ikke kan gjøre noe med: 5xx fra backend, nettverksfeil
@@ -43,8 +49,35 @@ type Loggkontekst = {
  * meldinger fra backend og URL-er kan inneholde fødselsnummer.
  */
 export function loggTekniskFeil(feil: unknown, { kontekst, sakId, request }: Loggkontekst) {
+  const aktivtSpan = trace.getActiveSpan()?.spanContext();
+  const span =
+    aktivtSpan && isSpanContextValid(aktivtSpan)
+      ? `${aktivtSpan.traceId}:${aktivtSpan.spanId}`
+      : undefined;
+  const nå = Date.now();
+  let cache: Map<string, LoggetFeil> | undefined;
+  if (span && feil !== null && typeof feil === "object") {
+    cache = loggedeFeil.get(feil) ?? new Map<string, LoggetFeil>();
+    // Rydd utgåtte oppføringer ved oppslag. Svake feilreferanser og størrelsesgrensen begrenser minnebruken.
+    for (const [nøkkel, oppføring] of cache) {
+      if (oppføring.utløperVed <= nå) cache.delete(nøkkel);
+    }
+    loggedeFeil.set(feil, cache);
+    const eksisterende = cache.get(span);
+    if (eksisterende) return eksisterende.feilId;
+  }
   const feilId = lagFeilId();
-  logger.error(`Teknisk feil: ${kontekst}`, {
+  // En delt exception kan brukes i A → B → A. Behold separate oppføringer, men ikke ubegrenset.
+  if (span && cache) {
+    if (cache.size >= MAKS_SPANS_PER_FEIL) {
+      const eldste = cache.keys().next().value;
+      if (eldste !== undefined) cache.delete(eldste);
+    }
+    cache.set(span, { feilId, utløperVed: nå + FEIL_ID_LEVETID_MS });
+  }
+  logger.error("Teknisk feil", {
+    hendelse: "teknisk_feil",
+    operasjon: kontekst,
     feilId,
     feiltype: feil instanceof Error ? feil.name : typeof feil,
     status: statusFra(feil),
@@ -77,6 +110,8 @@ export type TekniskFeilSvar = {
   teknisk: true;
   /** `true` når vi ikke vet om endringen ble lagret. Se `erUsikker`. */
   usikker: boolean;
+  /** Når handlingen gjaldt flere ting og noen ble lagret før feilen, f.eks. flere filer. */
+  delvis?: string;
 };
 
 const TEKNISK_FEIL_ACTION = "Det oppstod en teknisk feil.";

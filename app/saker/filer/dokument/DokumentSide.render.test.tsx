@@ -1,9 +1,11 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { createRoutesStub } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryRouter, createRoutesStub, RouterProvider, useRouteError } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DokumentInnhold, DokumentNode } from "~/saker/filer/typer";
 import { mockKodeverk } from "~/testing/mock-store/kodeverk.server";
-import DokumentSide from "./DokumentSide.route";
+import DokumentSide, { ErrorBoundary, loader } from "./DokumentSide.route";
+
+const brukerstatus = vi.hoisted(() => ({ erLesebruker: false }));
 
 vi.mock("~/config/env.server", () => ({
   skalBrukeMockdata: true,
@@ -16,6 +18,7 @@ vi.mock("~/auth/innlogget-bruker.server", () => ({
     name: "Test Saksbehandler",
     preferredUsername: "test@nav.no",
     enhet: "4812",
+    erLesebruker: brukerstatus.erLesebruker,
   }),
 }));
 
@@ -84,6 +87,54 @@ function renderSide(kanRedigere: boolean) {
 }
 
 describe("DokumentSide", () => {
+  beforeEach(() => {
+    brukerstatus.erLesebruker = false;
+  });
+
+  it.each(["direkte åpning", "omlasting"])(
+    "viser Holmes-modal uten dokumentinnhold ved %s av dokumentlenke",
+    async (handling) => {
+      brukerstatus.erLesebruker = true;
+      const dokumentLoader = vi.fn(loader);
+      const router = createMemoryRouter(
+        [
+          {
+            path: "/saker/:sakId/dokumenter/:docId",
+            loader: (args) => dokumentLoader(args as never),
+            Component: DokumentSide,
+            ErrorBoundary: () => <ErrorBoundary error={useRouteError()} />,
+            HydrateFallback: () => null,
+          },
+          { path: "/alle-saker", element: <h1>Alle saker</h1> },
+        ],
+        {
+          initialEntries: [
+            "/saker/42/dokumenter/3f2504e0-4f89-41d3-9a0c-0305e82c3301?sidepanel=kommentarer",
+          ],
+        },
+      );
+      render(<RouterProvider router={router} />);
+
+      expect(
+        await screen.findByRole("dialog", { name: "Du har ikke tilgang til saksdetaljer" }),
+      ).toBeDefined();
+      if (handling === "omlasting") {
+        await act(async () => {
+          await router.revalidate();
+        });
+        expect(dokumentLoader).toHaveBeenCalledTimes(2);
+      }
+      expect(screen.queryByLabelText("Dokumenttittel")).toBeNull();
+      expect(screen.queryByRole("complementary")).toBeNull();
+      expect(screen.getByText(/lesetilgang for Watson-Holmes/)).toBeDefined();
+
+      fireEvent.click(screen.getByRole("button", { name: "OK" }));
+
+      expect(await screen.findByRole("heading", { name: "Alle saker" })).toBeDefined();
+      expect(screen.queryByRole("dialog")).toBeNull();
+    },
+  );
+
   it("viser tilbakeknapp til saken", async () => {
     renderSide(true);
 
@@ -186,5 +237,45 @@ describe("DokumentSide", () => {
 
     expect(await screen.findByRole("complementary")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Slett" })).toBeNull();
+  });
+
+  it("henter dokumentet på nytt når fanen får fokus igjen", async () => {
+    let kall = 0;
+    const Stub = createRoutesStub([
+      {
+        path: "/saker/:sakId/dokumenter/:docId",
+        Component: DokumentSide,
+        HydrateFallback: () => null,
+        loader: () => {
+          kall += 1;
+          return {
+            dokument: {
+              id: "1",
+              tittel: kall === 1 ? "Saksframlegg" : "Endret i annen fane",
+              opprettetAv: "Ola",
+              opprettetDato: "2026-02-10",
+              innhold,
+              endretAv: "Ola",
+              endretDato: "2026-02-15",
+              låsAv: null,
+            },
+            dokumenter,
+            sakReferanse: "ABC-123",
+            kanRedigere: true,
+            variabelVerdier: { navn: "Ola Nordmann", saksnummer: "Sak 105" },
+          };
+        },
+      },
+    ]);
+    render(<Stub initialEntries={["/saker/ABC-123/dokumenter/1"]} />);
+
+    const tittel = await screen.findByLabelText<HTMLInputElement>("Dokumenttittel");
+    expect(tittel.value).toBe("Saksframlegg");
+
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+
+    await waitFor(() => expect(tittel.value).toBe("Endret i annen fane"));
   });
 });

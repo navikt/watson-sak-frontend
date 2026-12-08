@@ -20,6 +20,7 @@ import { notatMalValg } from "./handlinger/notatValg";
 import { byggLagreResultatRequest } from "./handlinger/resultat-request";
 import { erHenlagtIGjeldendeSteg } from "./handlinger/tillatte-steg";
 import { kanFordeleSak } from "./ledertilgang";
+import { mockYtelseId } from "./mock-uuid";
 import type { Route } from "./+types/SakDetaljSide.route";
 import type { RedigerSaksinformasjonResultat } from "./komponenter/Saksinformasjon.types";
 
@@ -113,7 +114,9 @@ export function historikkFeilmelding(feil: unknown): string {
   if (feil instanceof backendApi.BackendFeilException && feil.status < 500) {
     return feil.message;
   }
-  logger.error("Uventet feil ved historikk-handling", { feil });
+  logger.error("Uventet feil ved historikk-handling", {
+    feiltype: feil instanceof Error ? feil.name : typeof feil,
+  });
   return "Kunne ikke lagre historikkinnslaget. Prøv igjen.";
 }
 
@@ -123,7 +126,7 @@ export function koblingsFeilmelding(feil: unknown): string {
   }
   const feiltype = feil instanceof Error ? feil.name : typeof feil;
   const status = feil instanceof backendApi.BackendFeilException ? feil.status : undefined;
-  logger.error("Uventet feil ved endring av sakskobling, feiltype={}, status={}", {
+  logger.error("Uventet feil ved endring av sakskobling", {
     feiltype,
     status,
   });
@@ -237,8 +240,8 @@ export function lagreMockResultat(sak: KontrollsakResponse, resultat: LagreResul
   };
   if (resultat.ytelser) {
     const belopPerYtelse = new Map(resultat.ytelser.map((ytelse) => [ytelse.id, ytelse]));
-    sak.ytelser = sak.ytelser.map((ytelse) => {
-      const belop = ytelse.id ? belopPerYtelse.get(ytelse.id) : undefined;
+    sak.ytelser = sak.ytelser.map((ytelse, indeks) => {
+      const belop = belopPerYtelse.get(mockYtelseId(sak.id, ytelse, indeks));
       return belop
         ? {
             ...ytelse,

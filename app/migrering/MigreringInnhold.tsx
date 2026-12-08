@@ -11,6 +11,7 @@ import {
   Modal,
   Pagination,
   Select,
+  UNSAFE_Combobox,
   Table,
   Tag,
   VStack,
@@ -24,14 +25,15 @@ import { sporHendelse } from "~/analytics/analytics";
 import { erTekniskFeilSvar, Innsendingsfeil } from "~/feilhåndtering/Innsendingsfeil";
 import { INNSENDINGSFEIL } from "~/feilhåndtering/feilmeldinger";
 import type { TildelingsSvar } from "./MigreringSide.server";
+import { AlleredeFlyttetModal } from "./AlleredeFlyttetModal";
 import {
   hentMigreringsstatus,
   MIGRERING_SIDESTORRELSE,
   MIGRERINGSSTATUSER,
   statusEtikett,
-  type MigreringAnsatt,
   type MigreringKandidat,
   type MigreringLister,
+  type MigreringMottakere,
   type Migreringsstatus,
   type MigreringSide,
 } from "./types";
@@ -105,7 +107,7 @@ export function MigreringInnhold({ lister }: { lister: MigreringLister }) {
             side={lister.liste}
             erLeder={erLeder}
             egenNavIdent={lister.egenNavIdent}
-            ansatteValg={lister.ansatteValg}
+            mottakerValg={lister.mottakerValg}
           />
         </div>
         <Filterpanel lister={lister} />
@@ -114,11 +116,17 @@ export function MigreringInnhold({ lister }: { lister: MigreringLister }) {
   );
 }
 
-function StatusTag({ kandidat }: { kandidat: Pick<MigreringKandidat, "migreringsstatus"> }) {
-  const status = hentMigreringsstatus(kandidat);
+function StatusTag({
+  kandidat,
+}: {
+  kandidat: Pick<MigreringKandidat, "migreringsstatus" | "fullfortType">;
+}) {
+  const status = kandidat.fullfortType ? "FULLSTENDIG" : hentMigreringsstatus(kandidat);
+  const etikett =
+    kandidat.fullfortType === "ALLEREDE_FLYTTET" ? "Allerede flyttet" : statusEtikett[status];
   return (
     <Tag variant="moderate" data-color={STATUSFARGE[status]} size="small">
-      {statusEtikett[status]}
+      {etikett}
     </Tag>
   );
 }
@@ -127,14 +135,17 @@ function Kandidatliste({
   side,
   erLeder,
   egenNavIdent,
-  ansatteValg,
+  mottakerValg,
 }: {
   side: MigreringSide;
   erLeder: boolean;
   egenNavIdent?: string;
-  ansatteValg: MigreringAnsatt[];
+  mottakerValg: MigreringMottakere;
 }) {
   const [endrer, setEndrer] = useState<MigreringKandidat | null>(null);
+  const [markerAlleredeFlyttet, setMarkerAlleredeFlyttet] = useState<MigreringKandidat | null>(
+    null,
+  );
 
   return (
     <>
@@ -146,14 +157,10 @@ function Kandidatliste({
               <Table.HeaderCell scope="col">Fødsels- eller d-nummer</Table.HeaderCell>
               <Table.HeaderCell scope="col">Opprettet i Access</Table.HeaderCell>
               <Table.HeaderCell scope="col">Status</Table.HeaderCell>
-              {erLeder && (
-                <>
-                  <Table.HeaderCell scope="col">Saksbehandler</Table.HeaderCell>
-                  <Table.HeaderCell scope="col">
-                    <span className="sr-only">Handling</span>
-                  </Table.HeaderCell>
-                </>
-              )}
+              {erLeder && <Table.HeaderCell scope="col">Saksbehandler</Table.HeaderCell>}
+              <Table.HeaderCell scope="col">
+                <span className="sr-only">Handling</span>
+              </Table.HeaderCell>
             </Table.Row>
           </Table.Header>
           {delIGrupper(side.kandidater, erLeder ? egenNavIdent : undefined).map((gruppe) => (
@@ -172,7 +179,10 @@ function Kandidatliste({
                     className="cursor-pointer hover:bg-ax-bg-neutral-soft"
                   >
                     <Table.DataCell>
-                      <KandidatLenke kandidat={k} />
+                      <KandidatLenke
+                        kandidat={k}
+                        erEgen={!erLeder || k.ansvar.navIdent === egenNavIdent}
+                      />
                     </Table.DataCell>
                     <Table.DataCell>
                       {k.ansvar.type === "BEKREFTET" && k.personIdent
@@ -184,13 +194,25 @@ function Kandidatliste({
                       <StatusTag kandidat={k} />
                     </Table.DataCell>
                     {erLeder && (
-                      <>
-                        <Table.DataCell>
-                          {k.ansvarligNavn ?? k.ansvar.navIdent ?? "–"}
-                        </Table.DataCell>
-                        <Table.DataCell>
-                          {hentMigreringsstatus(k) === "IKKE_PABEGYNT" &&
-                            ansatteValg.some((a) => a.navIdent !== k.ansvar.navIdent) && (
+                      <Table.DataCell>{k.ansvarligNavn ?? k.ansvar.navIdent ?? "–"}</Table.DataCell>
+                    )}
+                    <Table.DataCell>
+                      {hentMigreringsstatus(k) === "IKKE_PABEGYNT" && (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            data-rad-handling
+                            variant="secondary"
+                            size="small"
+                            aria-label={`Marker PID ${k.legacyPid} som allerede flyttet`}
+                            onClick={() => setMarkerAlleredeFlyttet(k)}
+                          >
+                            Allerede flyttet
+                          </Button>
+                          {erLeder &&
+                            mottakerValg.mottakere.some(
+                              (a) => a.navIdent !== k.ansvar.navIdent,
+                            ) && (
                               <Button
                                 type="button"
                                 data-rad-handling
@@ -202,9 +224,9 @@ function Kandidatliste({
                                 Endre tildeling
                               </Button>
                             )}
-                        </Table.DataCell>
-                      </>
-                    )}
+                        </div>
+                      )}
+                    </Table.DataCell>
                   </Table.Row>
                 </Fragment>
               ))}
@@ -221,8 +243,15 @@ function Kandidatliste({
       {endrer && (
         <EndreTildelingModal
           kandidat={endrer}
-          ansatteValg={ansatteValg}
+          mottakerValg={mottakerValg}
+          egenNavIdent={egenNavIdent}
           onLukk={() => setEndrer(null)}
+        />
+      )}
+      {markerAlleredeFlyttet && (
+        <AlleredeFlyttetModal
+          kandidat={markerAlleredeFlyttet}
+          onLukk={() => setMarkerAlleredeFlyttet(null)}
         />
       )}
     </>
@@ -230,7 +259,7 @@ function Kandidatliste({
 }
 
 /** PID er inngangen til raden: åpner saken hvis den finnes, ellers starter flyttingen. */
-function KandidatLenke({ kandidat: k }: { kandidat: MigreringKandidat }) {
+function KandidatLenke({ kandidat: k, erEgen }: { kandidat: MigreringKandidat; erEgen: boolean }) {
   if (k.alleredeMigrertTilKontrollsakId) {
     return (
       <Link
@@ -244,8 +273,10 @@ function KandidatLenke({ kandidat: k }: { kandidat: MigreringKandidat }) {
       </Link>
     );
   }
-  // Andres saker har ikke personident, og lederen kan ikke starte flyttingen for dem.
-  if (k.ansvar.type !== "BEKREFTET" || !k.personIdent) return <span>{k.legacyPid}</span>;
+  // Lederen ser personident på ansattes saker, men bare den ansvarlige kan starte flyttingen.
+  if (!erEgen || k.ansvar.type !== "BEKREFTET" || !k.personIdent) {
+    return <span>{k.legacyPid}</span>;
+  }
   return (
     <Form
       method="post"
@@ -266,18 +297,47 @@ function KandidatLenke({ kandidat: k }: { kandidat: MigreringKandidat }) {
   );
 }
 
+/** Saksbehandlere uten enhet, eller i en enhet som ikke er i enhetslisten, må også kunne velges. */
+const ANNEN_ENHET = "__annen";
+
+/**
+ * Lederen velger enhet og søker i saksbehandlerne i den enheten. Mottakeren kan tilhøre hvilken som helst enhet,
+ * også en annen enn lederens. Backend validerer mottakeren, så valget her er bare en hjelp til å finne riktig person.
+ */
 function EndreTildelingModal({
   kandidat,
-  ansatteValg,
+  mottakerValg,
+  egenNavIdent,
   onLukk,
 }: {
   kandidat: MigreringKandidat;
-  ansatteValg: MigreringAnsatt[];
+  mottakerValg: MigreringMottakere;
+  egenNavIdent?: string;
   onLukk: () => void;
 }) {
   const fetcher = useFetcher<TildelingsSvar>();
   const ref = useRef<HTMLDialogElement>(null);
-  const valg = ansatteValg.filter((a) => a.navIdent !== kandidat.ansvar.navIdent);
+  const kjenteEnheter = new Set(mottakerValg.enheter.map((e) => e.id));
+  // Lederens egen enhet er forhåndsvalgt, siden de fleste flyttinger skjer innad. Enheten hentes fra lederens egen
+  // oppføring i mottakerlisten, slik at den matcher enhetene i listen (overenhet, ikke NOM-underenhet).
+  const egenEnhetId = mottakerValg.mottakere.find((m) => m.navIdent === egenNavIdent)?.enhetId;
+  const [enhetId, setEnhetId] = useState(
+    egenEnhetId && kjenteEnheter.has(egenEnhetId) ? egenEnhetId : "",
+  );
+  const [navIdent, setNavIdent] = useState("");
+  const harMottakerUtenKjentEnhet = mottakerValg.mottakere.some(
+    (a) => !a.enhetId || !kjenteEnheter.has(a.enhetId),
+  );
+  const valg = mottakerValg.mottakere
+    .filter(
+      (a) =>
+        a.navIdent !== kandidat.ansvar.navIdent &&
+        (enhetId === ANNEN_ENHET
+          ? !a.enhetId || !kjenteEnheter.has(a.enhetId)
+          : a.enhetId === enhetId),
+    )
+    .map((a) => ({ label: `${a.navn} (${a.navIdent})`, value: a.navIdent }));
+  const valgt = valg.filter((v) => v.value === navIdent);
   const sender = fetcher.state !== "idle";
 
   useEffect(() => {
@@ -296,16 +356,34 @@ function EndreTildelingModal({
         <Modal.Body>
           <VStack gap="space-16">
             <input type="hidden" name="kandidatId" value={kandidat.kandidatId} />
-            <Select label="Ny saksbehandler" name="navIdent" defaultValue="">
+            <Select
+              label="Enhet"
+              value={enhetId}
+              onChange={(e) => {
+                setEnhetId(e.target.value);
+                setNavIdent("");
+              }}
+            >
               <option value="" disabled>
-                Velg saksbehandler
+                Velg enhet
               </option>
-              {valg.map((a) => (
-                <option key={a.navIdent} value={a.navIdent}>
-                  {a.navn}
+              {mottakerValg.enheter.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.navn}
                 </option>
               ))}
+              {harMottakerUtenKjentEnhet && <option value={ANNEN_ENHET}>Annen enhet</option>}
             </Select>
+            <input type="hidden" name="navIdent" value={navIdent} />
+            <UNSAFE_Combobox
+              key={enhetId}
+              label="Ny saksbehandler"
+              placeholder={enhetId ? "Søk etter saksbehandler" : "Velg enhet først"}
+              options={valg}
+              selectedOptions={valgt}
+              onToggleSelected={(verdi, erValgt) => setNavIdent(erValgt ? verdi : "")}
+              disabled={!enhetId}
+            />
             {erTekniskFeilSvar(fetcher.data) ? (
               <Innsendingsfeil svar={fetcher.data} tekster={INNSENDINGSFEIL.tildelMigrering} />
             ) : (
@@ -319,7 +397,7 @@ function EndreTildelingModal({
           </VStack>
         </Modal.Body>
         <Modal.Footer>
-          <Button type="submit" loading={sender}>
+          <Button type="submit" loading={sender} disabled={!navIdent}>
             Lagre
           </Button>
           <Button type="button" variant="tertiary" onClick={onLukk}>

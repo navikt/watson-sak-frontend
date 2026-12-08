@@ -2,6 +2,19 @@ import type { KontrollsakResponse, KontrollsakStatus } from "./types.backend";
 
 export function nullstillMockStatushistorikk() {}
 
+/**
+ * ID for en ytelse i mockdata. Mock-saker mangler ofte `id`, så vi lager en stabil ID fra sak-ID og
+ * posisjon. Loader, tillatte handlinger og lagring av resultat må bruke samme ID, ellers finner
+ * ikke lagringen ytelsen skjemaet sendte beløpet for.
+ */
+export function mockYtelseId(
+  sakId: number,
+  ytelse: { id?: string | null },
+  indeks: number,
+): string {
+  return ytelse.id ?? `00000000-0000-4000-8000-${(sakId + indeks).toString(16).padStart(12, "0")}`;
+}
+
 /** Ingen-op etter migrering til ny modell – beholdes for bakoverkompatibilitet i tester */
 export function oppdaterTilgjengeligeHandlinger(sak: KontrollsakResponse): KontrollsakResponse {
   return sak;
@@ -103,6 +116,17 @@ export function normaliserLegacyKontrollsak(sak: LegacyKontrollsak): Kontrollsak
     VENTER_PA_RESULTAT: "VENTER_PA_RESULTAT",
   };
 
+  const standardstatusForSteg: Record<KontrollsakResponse["steg"], KontrollsakStatus | null> = {
+    OPPRETTET: "AKTIV",
+    UTREDNING: "AKTIV",
+    UTREDES: "AKTIV",
+    FORVALTNING: "VENTER_PA_VEDTAK",
+    STRAFFERETTSLIG_VURDERING: "AKTIV",
+    POLITI: "VENTER_PA_RESULTAT",
+    ANMELDT: "VENTER_PA_RESULTAT",
+    AVSLUTTET: null,
+  };
+
   const kildeMap: Record<string, KontrollsakResponse["kilde"]> = {
     INTERN: "NAV_KONTROLL",
     EKSTERN: "ANNET",
@@ -144,7 +168,8 @@ export function normaliserLegacyKontrollsak(sak: LegacyKontrollsak): Kontrollsak
   };
 
   const normalisertSteg: KontrollsakResponse["steg"] = statusMap[legacyStatus] ?? "OPPRETTET";
-  const status: KontrollsakStatus | null = blokkertMap[legacyStatus] ?? null;
+  const status: KontrollsakStatus | null =
+    blokkertMap[legacyStatus] ?? standardstatusForSteg[normalisertSteg];
   const opprettetAv = normaliserLegacyOpprettetAv(sak, saksbehandlerNavn, saksbehandlerEnhet);
   const eier = normaliserLegacyEier(sak);
 

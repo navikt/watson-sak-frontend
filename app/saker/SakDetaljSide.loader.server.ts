@@ -8,7 +8,7 @@ import {
   loggTekniskFeil,
 } from "~/feilhåndtering/teknisk-feil.server";
 import { logger } from "~/logging/logging";
-import { hentMockMigreringKandidater } from "~/migrering/mock-data.server";
+import { hentMockKandidaterMedStatus } from "~/migrering/migrering-kilde-mock.server";
 import { hentMigreringskandidat } from "~/migrering/api.server";
 import * as backendApi from "~/saker/api.server";
 import { hentAlleSaker, medInnloggetEier } from "~/saker/mock-alle-saker.server";
@@ -25,6 +25,7 @@ import { hentHenleggelsesnotaterForSak } from "~/testing/mock-store/henleggelses
 import { hentMockState } from "~/testing/mock-store/session.server";
 import { erSakseier } from "./handlinger/tilgjengeligeHandlinger";
 import { hentMockTillatteHandlinger } from "./mock-tillatte-handlinger.server";
+import { mockYtelseId } from "./mock-uuid";
 import { hentHistorikk } from "./historikk/mock-data.server";
 import { finnSakMedReferanse } from "./id";
 import { kanLeseSaksinnhold, kanSeFilområdet } from "./sakstilgang";
@@ -60,9 +61,7 @@ function ingenTillatteHandlinger(sak: KontrollsakResponse): TillatteHandlingerRe
       resultat: sak.resultat ?? null,
       ytelser: sak.ytelser.map((ytelse, indeks) => ({
         ...ytelse,
-        id:
-          ytelse.id ??
-          `00000000-0000-4000-8000-${(sak.id + indeks).toString(16).padStart(12, "0")}`,
+        id: mockYtelseId(sak.id, ytelse, indeks),
       })),
     },
     handlinger: [],
@@ -132,6 +131,13 @@ async function kritisk<T>(
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
+  const innlogget = await kritisk(hentInnloggetBruker({ request }), {
+    request,
+    kontekst: "hente innlogget bruker",
+  });
+  if (innlogget.erLesebruker) {
+    throw data({ avvisningsgrunn: "HOLMES_LESEBRUKER" }, { status: 403 });
+  }
   const sakId = parseSakId(params.sakId);
   const relaterteSakerSide = hentRelaterteSakerSide(request);
   if (!skalBrukeMockdata) {
@@ -148,9 +154,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     }
     const sak = detaljResultat.sak;
 
-    // Innlogget bruker er også kritisk. Resten er seksjoner som feiler hver for seg.
+    // Resten er seksjoner som feiler hver for seg.
     const [
-      innlogget,
       historikkUtfall,
       saksbehandlereUtfall,
       filerUtfall,
@@ -158,7 +163,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       tillatteHandlingerUtfall,
       henleggelsesnotaterUtfall,
     ] = await Promise.all([
-      kritisk(hentInnloggetBruker({ request }), { ...logg, kontekst: "hente innlogget bruker" }),
       hentEllerFeil(() => backendApi.hentHendelser(token, sakId), {
         ...logg,
         kontekst: "hente historikk",
@@ -304,14 +308,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!rawSak) {
     throw data("Sak ikke funnet", { status: 404 });
   }
-  const innlogget = await hentInnloggetBruker({ request });
   const sak = medInnloggetEier(rawSak, innlogget.navIdent, innlogget.name);
   const erEier = sak.saksbehandlere.eier?.navIdent === innlogget.navIdent;
   // Kun syntetisk visning for sakseier: samsvar på kilde, PID, person og saks-ID.
   // En opprettet sak betyr aldri i seg selv at migreringen er fullstendig.
   const migreringsstatus =
     erEier && sak.legacyPid && sak.legacyKilde
-      ? (hentMockMigreringKandidater(innlogget.navIdent).find(
+      ? (hentMockKandidaterMedStatus(request, innlogget).find(
           (k) =>
             k.legacyKilde === sak.legacyKilde &&
             k.legacyPid === sak.legacyPid &&

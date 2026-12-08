@@ -32,7 +32,7 @@ import { useMiljø } from "~/miljø/useMiljø";
 import { RouteConfig } from "~/routeConfig";
 import { Innsendingsfeil } from "~/feilhåndtering/Innsendingsfeil";
 import { INNSENDINGSFEIL } from "~/feilhåndtering/feilmeldinger";
-import { opprettSakSchema } from "~/registrer-sak/validering";
+import { NOTAT_MAKS_TEGN, opprettSakSchema } from "./validering";
 import { GrunnleggendeSaksfelter } from "./GrunnleggendeSaksfelter";
 import {
   byggOpprettSakSammendrag,
@@ -138,6 +138,10 @@ export default function OpprettSakSide() {
     if (!forhåndsutfyltFnr) return;
     const formData = new FormData();
     formData.set("fnr", forhåndsutfyltFnr);
+    if (legacyPid && legacyKilde) {
+      formData.set("legacyPid", legacyPid);
+      formData.set("legacyKilde", legacyKilde);
+    }
     personFetcher.submit(formData, {
       method: "post",
       action: RouteConfig.API.PERSON_OPPSLAG,
@@ -300,6 +304,7 @@ export default function OpprettSakSide() {
           person={person}
           søktMedHistoriskIdent={søktMedHistoriskIdent}
           legacyPid={legacyPid ?? undefined}
+          legacyKilde={legacyKilde ?? undefined}
           skjemaSperret={skjemaSperret}
           sisteSak={sisteSak}
           formaterDato={formaterDato}
@@ -393,6 +398,7 @@ export default function OpprettSakSide() {
                       id={fields.notat.id}
                       label="Notat – informasjon fra Access"
                       description="Legg inn informasjon fra Access som ikke følger med som fil."
+                      maxLength={NOTAT_MAKS_TEGN}
                       className="max-w-2xl"
                       defaultValue={fields.notat.initialValue}
                       error={fields.notat.errors?.[0]}

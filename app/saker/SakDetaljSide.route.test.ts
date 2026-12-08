@@ -703,6 +703,48 @@ describe("SakDetaljSide kontrollsak-runtime", () => {
     expect(sak.ytelser[0]?.belop).toBe(100);
   });
 
+  it("lagrer beløp for mock-ytelser som mangler id", async () => {
+    const sak = hentFordelingssaker(state())[0];
+    const sakRef = getSaksreferanse(sak.id);
+    sak.steg = "FORVALTNING";
+    sak.status = "VENTER_PA_VEDTAK";
+    sak.resultat = null;
+    sak.ytelser = [
+      {
+        type: "SYKEPENGER",
+        periodeFra: null,
+        periodeTil: null,
+        belop: 50,
+        endeligBelop: null,
+      },
+    ];
+    sak.saksbehandlere.eier = {
+      navIdent: "Z999999",
+      navn: "Test Saksbehandler",
+      enhet: "4812",
+    };
+    // Skjemaet får samme utledede ID fra tillatte handlinger som lagringen slår opp med.
+    const ytelseId = hentMockTillatteHandlinger(sak).tilstand.ytelser[0]?.id;
+
+    const formData = new FormData();
+    formData.set("handling", "endre_steg_dialog");
+    formData.set("steg", "AVSLUTTET");
+    formData.set("registrerResultat", "true");
+    formData.set("resultat.forvaltning.type", "SAKEN_SKAL_IKKE_VURDERES_FOR_ANMELDELSE");
+    formData.set("resultat.forvaltning.endeligUtfall.type", "FEILUTBETALINGSSAK_ORDINAER");
+    formData.set(`ytelse.${ytelseId}.endeligBelop`, "75");
+
+    await action({
+      request: new Request(`http://localhost/saker/${sakRef}`, {
+        method: "POST",
+        body: formData,
+      }),
+      params: { sakId: sakRef },
+    } as Route.ActionArgs);
+
+    expect(sak.ytelser[0]?.endeligBelop).toBe(75);
+  });
+
   it("tildeler en sak i bero uten å endre steg eller status", async () => {
     const sak = hentFordelingssaker(state())[0];
     const sakRef = getSaksreferanse(sak.id);
@@ -1356,11 +1398,12 @@ describe("SakDetaljSide kontrollsak-runtime", () => {
     const historikk = hentHistorikk(testRequest, String(kontrollsak.id));
     expect(historikk[0]?.hendelsesType).toBe("OPPGAVE_OPPRETTET");
     expect(historikk[0]?.tittel).toBe("VUR");
-    expect(historikk[0]?.beskrivelse).toBe("Oppgave opprettet for journalpost jp-1");
+    expect(historikk[0]?.tilknyttetJournalpostId).toBe("jp-1");
+    expect(historikk[0]?.oppgaveTema).toBe("KTR");
     expect(historikk[0]?.opprettetAvNavn).toBe("Test Saksbehandler");
   });
 
-  it("opprett_oppgave avviser forespørsel uten journalpost med 400", async () => {
+  it.each([undefined, " "])("opprett_oppgave godtar journalpostId %s", async (journalpostId) => {
     const kontrollsak = hentFordelingssaker(state())[0];
     const kontrollsakRef = getSaksreferanse(kontrollsak.id);
     kontrollsak.steg = "UTREDES";
@@ -1369,13 +1412,13 @@ describe("SakDetaljSide kontrollsak-runtime", () => {
       navn: "Test Saksbehandler",
       enhet: "4812",
     };
-    const antallHendelserFør = hentHistorikk(testRequest, String(kontrollsak.id)).length;
 
     const formData = new FormData();
     formData.set("handling", "opprett_oppgave");
     formData.set("tema", "KTR");
     formData.set("oppgavetype", "VUR");
-    formData.set("journalpostId", " ");
+    formData.set("gjelderverdi", "ab0356");
+    if (journalpostId !== undefined) formData.set("journalpostId", journalpostId);
 
     await expect(
       action({
@@ -1385,8 +1428,13 @@ describe("SakDetaljSide kontrollsak-runtime", () => {
         }),
         params: { sakId: kontrollsakRef },
       } as Route.ActionArgs),
-    ).resolves.toMatchObject({ data: { ok: false }, init: { status: 400 } });
-    expect(hentHistorikk(testRequest, String(kontrollsak.id))).toHaveLength(antallHendelserFør);
+    ).resolves.toEqual({ ok: true });
+    expect(hentHistorikk(testRequest, String(kontrollsak.id))[0]).toMatchObject({
+      hendelsesType: "OPPGAVE_OPPRETTET",
+    });
+    expect(
+      hentHistorikk(testRequest, String(kontrollsak.id))[0]?.tilknyttetJournalpostId,
+    ).toBeUndefined();
   });
 
   it.each(["opprett_oppgave", "opprett_journalpost"])(
@@ -2105,7 +2153,7 @@ describe("SakDetaljSide rediger arbeidsgivere", () => {
 
     const historikk = hentHistorikk(testRequest, String(kontrollsak.id));
     expect(historikk[0]?.hendelsesType).toBe("OPPGAVE_OPPRETTET");
-    expect(historikk[0]?.beskrivelse).toBe("Oppgave opprettet for journalpost jp-123");
+    expect(historikk[0]?.tilknyttetJournalpostId).toBe("jp-123");
   });
 });
 

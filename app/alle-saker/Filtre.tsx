@@ -1,10 +1,12 @@
 import { UNSAFE_Combobox } from "@navikt/ds-react";
+import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { ChipsFiltergruppe } from "~/filtre/ChipsFiltergruppe";
 import { Filterpanel } from "~/filtre/Filterpanel";
 import { useFilterParam } from "~/filtre/useFilterParam";
 import { parseMultiValueParam } from "~/filtre/parseMultiValueParam";
-import { ALDERSVARSEL_VALG, ANSVARLIG_MEG } from "./aldersfilter";
+import { ALDERSVARSEL_VALG } from "./aldersfilter";
+import { parseStatusfilter } from "./statusfilter";
 
 type SaksbehandlerAlternativ = {
   label: string;
@@ -43,22 +45,15 @@ export function Filtre({ alternativer }: Props) {
   const valgtSaksbehandler = searchParams.get("saksbehandler") ?? "";
   const valgteKategorier = parseMultiValueParam(searchParams, "kategori");
   const valgtAldersvarsel = searchParams.get("aldersvarsel");
-  const erMegValgt = searchParams.get("ansvarlig") === ANSVARLIG_MEG;
+  const [saksbehandlerSok, setSaksbehandlerSok] = useState("");
 
-  // «Meg» og valgt saksbehandler utelukker hverandre, ellers avviser loaderen URL-en.
-  function toggleMeg() {
-    setSearchParams((forrige) => {
-      const neste = new URLSearchParams(forrige);
-      neste.delete("side");
-      if (forrige.get("ansvarlig") === ANSVARLIG_MEG) {
-        neste.delete("ansvarlig");
-      } else {
-        neste.set("ansvarlig", ANSVARLIG_MEG);
-        neste.delete("saksbehandler");
-      }
-      return neste;
-    });
-  }
+  const normalisertSaksbehandlerSok = saksbehandlerSok.trim().toLocaleLowerCase("nb-NO");
+  const filtrerteSaksbehandlere =
+    normalisertSaksbehandlerSok.length < 2
+      ? []
+      : alternativer.saksbehandler.filter((saksbehandler) =>
+          saksbehandler.label.toLocaleLowerCase("nb-NO").includes(normalisertSaksbehandlerSok),
+        );
 
   function toggleAldersvarsel(verdi: string) {
     setSearchParams((forrige) => {
@@ -140,12 +135,14 @@ export function Filtre({ alternativer }: Props) {
           <UNSAFE_Combobox
             label="Saksbehandler"
             size="small"
-            placeholder="Søk etter saksbehandler"
+            placeholder="Søk etter minst to tegn"
             options={alternativer.saksbehandler}
+            filteredOptions={filtrerteSaksbehandlere}
             selectedOptions={alternativer.saksbehandler.filter(
               (sb) => sb.value === valgtSaksbehandler,
             )}
             isMultiSelect={false}
+            onChange={setSaksbehandlerSok}
             onToggleSelected={velgSaksbehandler}
           />
         </div>
@@ -164,6 +161,7 @@ export function Filtre({ alternativer }: Props) {
           tittel="Status"
           paramKey="status"
           alternativer={alternativer.status}
+          visUkjenteValgte={false}
         />
       )}
 
@@ -205,14 +203,6 @@ export function Filtre({ alternativer }: Props) {
       )}
 
       <ChipsFiltergruppe
-        tittel="Ansvarlig"
-        alternativer={[{ verdi: ANSVARLIG_MEG, etikett: "Meg" }]}
-        valgteVerdier={erMegValgt ? [ANSVARLIG_MEG] : []}
-        onToggle={toggleMeg}
-        size="small"
-      />
-
-      <ChipsFiltergruppe
         tittel="Aldersvarsel"
         alternativer={ALDERSVARSEL_VALG}
         valgteVerdier={valgtAldersvarsel ? [valgtAldersvarsel] : []}
@@ -249,18 +239,23 @@ function ChipsFiltergruppeForKodeAlternativ({
   tittel,
   paramKey,
   alternativer,
+  visUkjenteValgte = true,
 }: {
   tittel: string;
   paramKey: string;
   alternativer: KodeAlternativ[];
+  visUkjenteValgte?: boolean;
 }) {
   const { valgteVerdier, toggle } = useFilterParam(paramKey, { resetKeys: RESET_KEYS });
   // Valgte verdier som mangler i kodeverket vises med koden som etikett. Ellers ser filteret
   // tomt ut mens listen likevel er avgrenset, og brukeren kan ikke velge verdien bort.
   const kjenteVerdier = new Set(alternativer.map((alt) => alt.value));
-  const ukjenteValgte = valgteVerdier
-    .filter((verdi) => !kjenteVerdier.has(verdi))
-    .map((verdi) => ({ verdi, etikett: verdi }));
+  const ukjenteValgte = visUkjenteValgte
+    ? valgteVerdier
+        .filter((verdi) => !kjenteVerdier.has(verdi))
+        .map((verdi) => ({ verdi, etikett: verdi }))
+    : [];
+  const valgte = paramKey === "status" ? parseStatusfilter(valgteVerdier) : valgteVerdier;
 
   return (
     <ChipsFiltergruppe
@@ -269,7 +264,7 @@ function ChipsFiltergruppeForKodeAlternativ({
         ...alternativer.map((alt) => ({ verdi: alt.value, etikett: alt.label })),
         ...ukjenteValgte,
       ]}
-      valgteVerdier={valgteVerdier}
+      valgteVerdier={valgte}
       onToggle={toggle}
       size="small"
     />

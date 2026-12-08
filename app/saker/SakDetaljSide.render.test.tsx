@@ -47,7 +47,7 @@ const deltMedSakId = "101";
 let erLeder = false;
 let erLesebruker = false;
 
-function renderDetaljside(sakId = testSakId, query = "") {
+async function renderDetaljside(sakId = testSakId, query = "") {
   const router = createMemoryRouter(
     [
       {
@@ -65,12 +65,26 @@ function renderDetaljside(sakId = testSakId, query = "") {
         path: RouteConfig.MINE_SAKER,
         Component: () => <h1>Mine saker</h1>,
       },
+      {
+        path: RouteConfig.ALLE_SAKER,
+        Component: () => <h1>Alle saker</h1>,
+      },
     ],
     {
       initialEntries: [`/saker/${sakId}`],
     },
   );
 
+  // Vent på loaderen før rendering, ikke på Testing Librarys ettsekundsgrense under full testkjøring.
+  await new Promise<void>((resolve) => {
+    if (router.state.initialized) return resolve();
+    const unsubscribe = router.subscribe((state) => {
+      if (state.initialized) {
+        unsubscribe();
+        resolve();
+      }
+    });
+  });
   return { ...render(<RouterProvider router={router} />), router };
 }
 
@@ -90,7 +104,7 @@ describe("SakDetaljSide render", () => {
   });
 
   it("viser lagre og avbryt i redigeringsmodus", async () => {
-    renderDetaljside();
+    await renderDetaljside();
 
     fireEvent.click(await screen.findByRole("button", { name: "Endre saksinformasjon" }));
 
@@ -109,7 +123,7 @@ describe("SakDetaljSide render", () => {
   ] as const)(
     "viser avvisningsside for %s uten saksdata",
     async (avvisningsgrunn, tekst) => {
-      renderDetaljside(testSakId, `?mockAvvisningsgrunn=${avvisningsgrunn}`);
+      await renderDetaljside(testSakId, `?mockAvvisningsgrunn=${avvisningsgrunn}`);
 
       expect(
         await screen.findByRole("heading", {
@@ -128,7 +142,7 @@ describe("SakDetaljSide render", () => {
   );
 
   it("viser misbruktype når kategori byttes til en kategori med misbrukstyper", async () => {
-    renderDetaljside();
+    await renderDetaljside();
 
     fireEvent.click(await screen.findByRole("button", { name: "Endre saksinformasjon" }));
     fireEvent.change(await screen.findByLabelText("Kategori (må fylles ut)"), {
@@ -139,7 +153,7 @@ describe("SakDetaljSide render", () => {
   }, 15000);
 
   it("viser saksbehandler med delte brukere, men skjuler handlinger og fjern-knapper for ikke-eier", async () => {
-    renderDetaljside(deltMedSakId);
+    await renderDetaljside(deltMedSakId);
 
     expect((await screen.findAllByText("Saksbehandler")).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Opprett oppgave i Gosys" })).toBeNull();
@@ -188,7 +202,7 @@ describe("SakDetaljSide render", () => {
       kanSeFiler: false,
     };
 
-    renderDetaljside(deltMedSakId);
+    await renderDetaljside(deltMedSakId);
 
     await screen.findByRole("heading", { level: 1, name: /^Sak / });
     expect(
@@ -220,7 +234,7 @@ describe("SakDetaljSide render", () => {
     // verken eier eller delt-med som er innlogget bruker (Z999999) fra før.
     koblingSak.kobledeSaker = [Number(testSakId)];
 
-    renderDetaljside(koblingSakId);
+    await renderDetaljside(koblingSakId);
 
     expect(
       await screen.findByText("Du må få delt tilgang til saken for å kunne se historikk."),
@@ -234,14 +248,14 @@ describe("SakDetaljSide render", () => {
     const sak = saker.find((s) => s.id === Number(deltMedSakId));
     if (sak) sak.arbeidsgivere = ["987654321"];
 
-    renderDetaljside(deltMedSakId);
+    await renderDetaljside(deltMedSakId);
 
     expect(await screen.findByText("987 654 321")).toBeDefined();
     expect(screen.getByText("Organisasjonsnummer")).toBeDefined();
   }, 15000);
 
   it("skjuler organisasjonsnummer-felt i read-only når ingen arbeidsgivere er satt", async () => {
-    renderDetaljside();
+    await renderDetaljside();
 
     await screen.findByRole("heading", { level: 1 });
     expect(screen.queryByText("Organisasjonsnummer")).toBeNull();
@@ -258,7 +272,7 @@ describe("SakDetaljSide render", () => {
       sak.legacyPid = "100245";
       sak.legacyKilde = "UTREDNING";
 
-      renderDetaljside();
+      await renderDetaljside();
       const filer = await screen.findByRole("checkbox", { name: "Lastet opp alle filer fra S:" });
       expect((filer as HTMLInputElement).disabled).toBe(true);
       expect(
@@ -285,7 +299,7 @@ describe("SakDetaljSide render", () => {
     "viser sjekklisten for ansvarlig i %s uten migreringsnotat-placeholder",
     async (miljø) => {
       visningsmiljø.verdi = miljø;
-      const { container } = renderDetaljside("1182");
+      const { container } = await renderDetaljside("1182");
 
       const filer = await screen.findByRole("checkbox", { name: "Lastet opp alle filer fra S:" });
       const info = screen.getByRole("checkbox", { name: "Overført all informasjon fra Access" });
@@ -304,7 +318,7 @@ describe("SakDetaljSide render", () => {
 
   it("aktiverer ferdigknappen først når begge punktene i sjekklisten er krysset av", async () => {
     visningsmiljø.verdi = "local-backend";
-    renderDetaljside("1182");
+    await renderDetaljside("1182");
 
     const knapp = (await screen.findByRole("button", {
       name: "Marker saken som ferdig flyttet",
@@ -324,7 +338,7 @@ describe("SakDetaljSide render", () => {
   }, 15000);
 
   it("viser ferdig migrert mock-sak med notat under Filer og grønn eksempelbekreftelse", async () => {
-    renderDetaljside("1181");
+    await renderDetaljside("1181");
 
     const notatlenke = await screen.findByRole("link", { name: "Notat fra opprettelse" });
     expect(notatlenke.getAttribute("href")).toBe(
@@ -346,13 +360,13 @@ describe("SakDetaljSide render", () => {
   }, 15000);
 
   it("husker at bekreftelsen er lukket etter at siden lastes på nytt", async () => {
-    const første = renderDetaljside("1181");
+    const første = await renderDetaljside("1181");
     await screen.findByText("Saken er ferdig flyttet 🎉");
     fireEvent.click(screen.getByRole("button", { name: "Lukk bekreftelsen" }));
     expect(screen.queryByText("Saken er ferdig flyttet 🎉")).toBeNull();
     første.unmount();
 
-    renderDetaljside("1181");
+    await renderDetaljside("1181");
     await screen.findByRole("link", { name: "Notat fra opprettelse" });
     expect(screen.queryByText("Saken er ferdig flyttet 🎉")).toBeNull();
   }, 15000);
@@ -364,14 +378,14 @@ describe("SakDetaljSide render", () => {
     if (!sak) throw new Error("Fant ikke syntetisk migreringssak");
     sak.saksbehandlere.eier = { navIdent: "Z000001", navn: "Annen saksbehandler", enhet: "4812" };
 
-    renderDetaljside("1181");
+    await renderDetaljside("1181");
     await screen.findByRole("heading", { name: /^Sak 1181/ });
     expect(screen.queryByText("Saken er ferdig flyttet 🎉")).toBeNull();
     expect(screen.queryByRole("link", { name: "Notat fra opprettelse" })).toBeNull();
   }, 15000);
 
   it("viser uferdig mock-sak uten grønn bekreftelse", async () => {
-    renderDetaljside("1182");
+    await renderDetaljside("1182");
 
     const kontroll = await screen.findByRole("checkbox", { name: "Lastet opp alle filer fra S:" });
     expect((kontroll as HTMLInputElement).checked).toBe(false);
@@ -380,7 +394,7 @@ describe("SakDetaljSide render", () => {
   }, 15000);
 
   it("viser Filer-blokken for sak man er eier av", async () => {
-    renderDetaljside();
+    await renderDetaljside();
 
     expect(await screen.findByRole("heading", { name: "Filer" })).toBeDefined();
     expect(
@@ -389,7 +403,7 @@ describe("SakDetaljSide render", () => {
   }, 15000);
 
   it("viser dokumentoversikten i Gosys under Filer, med Gosys-handlingene for eier", async () => {
-    renderDetaljside();
+    await renderDetaljside();
 
     const overskrift = await screen.findByRole("heading", {
       name: `Dokumentoversikt i Gosys for sak ${testSakId}`,
@@ -425,7 +439,7 @@ describe("SakDetaljSide render", () => {
       enhet: "4812",
     };
 
-    renderDetaljside(koblingSakId);
+    await renderDetaljside(koblingSakId);
 
     expect(
       await screen.findByText(
@@ -436,7 +450,7 @@ describe("SakDetaljSide render", () => {
   }, 15000);
 
   it("viser filområdet for alle på en ufordelt sak", async () => {
-    renderDetaljside("102");
+    await renderDetaljside("102");
 
     expect(await screen.findByRole("heading", { name: "Filer" })).toBeDefined();
     expect(
@@ -444,19 +458,26 @@ describe("SakDetaljSide render", () => {
     ).toBeNull();
   }, 15000);
 
-  it("beholder filinnsyn, men skjuler filskriving for Holmes-lesere", async () => {
-    erLesebruker = true;
+  it.each(["102", "201", "101"])(
+    "viser avvisningsmodal uten saksdata for Holmes på sak %s",
+    async (sakId) => {
+      erLesebruker = true;
 
-    renderDetaljside("102");
+      await renderDetaljside(sakId);
 
-    expect(await screen.findByRole("heading", { name: "Filer" })).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Last opp fil" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Opprett mappe" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Opprett dokument" })).toBeNull();
-  }, 15000);
+      expect(
+        await screen.findByRole("dialog", { name: "Du har ikke tilgang til saksdetaljer" }),
+      ).toBeDefined();
+      expect(screen.queryByRole("heading", { name: "Filer" })).toBeNull();
+      expect(screen.queryByRole("heading", { name: /^Sak / })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "OK" }));
+      expect(await screen.findByRole("heading", { name: "Alle saker" })).toBeDefined();
+    },
+    15000,
+  );
 
   it.each(["eier", "delt med"] as const)(
-    "skjuler skrivehandlinger for Holmes-leser som er %s på en aktiv sak",
+    "avviser også Holmes-leser som er %s på en aktiv sak",
     async (relasjon) => {
       erLesebruker = true;
       const { hentMockState } = await import("~/testing/mock-store/session.server");
@@ -482,10 +503,13 @@ describe("SakDetaljSide render", () => {
         ];
       }
 
-      renderDetaljside(testSakId);
+      await renderDetaljside(testSakId);
 
-      expect(await screen.findByRole("heading", { name: /^Sak / })).toBeDefined();
-      expect(screen.getByRole("heading", { name: "Filer" })).toBeDefined();
+      expect(
+        await screen.findByRole("dialog", { name: "Du har ikke tilgang til saksdetaljer" }),
+      ).toBeDefined();
+      expect(screen.queryByRole("heading", { name: /^Sak / })).toBeNull();
+      expect(screen.queryByRole("heading", { name: "Filer" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Endre saksinformasjon" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Endre steg" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Endre status" })).toBeNull();
@@ -494,7 +518,7 @@ describe("SakDetaljSide render", () => {
       }
       expect(screen.queryByRole("button", { name: "Arkiver dokument(er) i Gosys" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Opprett oppgave i Gosys" })).toBeNull();
-      expect(screen.queryByRole("button", { name: "Last opp fil" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Last opp filer" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Opprett mappe" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Opprett dokument" })).toBeNull();
     },
@@ -510,7 +534,7 @@ describe("SakDetaljSide render", () => {
     }
     sak.saksbehandlere.eier = { navIdent: "Z111111", navn: "Annen Saksbehandler", enhet: "4812" };
 
-    renderDetaljside("102");
+    await renderDetaljside("102");
 
     expect(
       await screen.findByText(
@@ -523,7 +547,7 @@ describe("SakDetaljSide render", () => {
   }, 15000);
 
   it("viser organisasjonsnummer-felt i redigeringsmodus", async () => {
-    renderDetaljside();
+    await renderDetaljside();
 
     fireEvent.click(await screen.findByRole("button", { name: "Endre saksinformasjon" }));
 
@@ -531,7 +555,7 @@ describe("SakDetaljSide render", () => {
   }, 15000);
 
   it("normaliserer kommaseparerte organisasjonsnummer i redigeringsvisningen", async () => {
-    const { container } = renderDetaljside();
+    const { container } = await renderDetaljside();
 
     fireEvent.click(await screen.findByRole("button", { name: "Endre saksinformasjon" }));
     fireEvent.change(await screen.findByLabelText("Organisasjonsnummer"), {
@@ -548,7 +572,7 @@ describe("SakDetaljSide render", () => {
     const sak = hentAlleSaker(hentMockState(testRequest)).find((s) => s.id === Number(testSakId));
     if (sak) sak.adresseskjermet = true;
 
-    renderDetaljside();
+    await renderDetaljside();
 
     expect(await screen.findByText("Diskresjon")).toBeDefined();
   }, 15000);
@@ -559,7 +583,7 @@ describe("SakDetaljSide render", () => {
     const sak = hentAlleSaker(hentMockState(testRequest)).find((s) => s.id === Number(testSakId));
     if (sak) sak.adresseskjermet = false;
 
-    renderDetaljside();
+    await renderDetaljside();
 
     await screen.findByRole("heading", { level: 1 });
     expect(screen.queryByText("Diskresjon")).toBeNull();

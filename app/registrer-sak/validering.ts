@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { MAKS_BELØP } from "~/utils/number-utils";
 
 /** Maks lengde på det interne notatet ved opprettelse fra migrering. Håndheves også i retry-ruten. */
-const NOTAT_MAKS_TEGN = 4000;
+export const NOTAT_MAKS_TEGN = 4000;
 
 /**
  * conform sin parseWithZod normaliserer tomme skjemafelt (f.eks. et <select>
@@ -62,7 +63,26 @@ function lagValgfrittDatofelt() {
     );
 }
 
-const merkingSchema = z.string().trim().min(1, "Merking kan ikke være tom");
+export const MERKING_MAKS_TEGN = 30;
+
+/**
+ * Feilene rapporteres på `merking`, ikke på enkeltmerket (`merking.0`), fordi merkingfeltene
+ * og feiloppsummeringen bare kjenner feltet som helhet.
+ */
+const merkingSchema = z
+  .array(z.string().trim())
+  .superRefine((merker, ctx) => {
+    if (merker.some((merke) => merke.length === 0)) {
+      ctx.addIssue({ code: "custom", message: "Merking kan ikke være tom" });
+    } else if (merker.some((merke) => merke.length > MERKING_MAKS_TEGN)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Merking kan ikke være lengre enn ${MERKING_MAKS_TEGN} tegn`,
+      });
+    }
+  })
+  .optional()
+  .default([]);
 
 const arbeidsgivereSchema = z
   .array(z.string())
@@ -82,6 +102,7 @@ const valgfrittBeløpSchema = z.preprocess(
   z
     .number({ message: "Antatt beløp må være et gyldig tall" })
     .positive("Antatt beløp må være et positivt tall")
+    .max(MAKS_BELØP, "Antatt beløp kan ikke være større enn 1 000 000 000")
     .optional(),
 );
 
@@ -94,6 +115,7 @@ const valgfrittEndeligBeløpSchema = z.preprocess(
   z
     .number({ message: "Endelig beløp må være et gyldig tall" })
     .positive("Endelig beløp må være et positivt tall")
+    .max(MAKS_BELØP, "Endelig beløp kan ikke være større enn 1 000 000 000")
     .optional(),
 );
 
@@ -140,7 +162,7 @@ export const opprettSakSchema = z
       .array(z.string().trim().min(1, "Misbruktype kan ikke være tom"))
       .optional()
       .default([]),
-    merking: z.array(merkingSchema).optional().default([]),
+    merking: merkingSchema,
     enhet: påkrevdTekst("Velg enhet"),
     arbeidsgivere: arbeidsgivereSchema,
     ytelser: z.array(ytelseRadSchema).optional().default([]),
@@ -180,7 +202,7 @@ export const redigerSaksinformasjonSchema = z
       .array(z.string().trim().min(1, "Misbruktype kan ikke være tom"))
       .optional()
       .default([]),
-    merking: z.array(merkingSchema).optional().default([]),
+    merking: merkingSchema,
     arbeidsgivere: arbeidsgivereSchema,
     ytelser: z.array(ytelseRadSchema).optional().default([]),
   })

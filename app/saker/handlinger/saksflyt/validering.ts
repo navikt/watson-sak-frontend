@@ -1,4 +1,5 @@
 import type { TillatteHandlingerResponse } from "~/saker/types.backend";
+import { BelopForStortError } from "~/utils/number-utils";
 import {
   dagensDatoIOslo,
   erGyldigIsoDato,
@@ -10,6 +11,7 @@ import {
 import {
   aktiveVerdier,
   erBelopsfelt,
+  erSammeStatus,
   feltvisning,
   finnSkjemafelt,
   type Trinn,
@@ -45,22 +47,24 @@ function validerFelt(felt: Skjemafelt, verdi: string, verdier: Verdier): string 
   if (verdi.trim() === "") {
     return resultatFeltErPaakrevd(felt, verdier) ? `${felt.etikett} må fylles ut` : undefined;
   }
-  // Enlinjefelt følger samme regler som backend: lengde i tegn (ikke UTF-16-enheter), ingen kontrolltegn.
+  // Tekstfelt følger samme regler som backend: lengde i tegn (ikke UTF-16-enheter), ingen usynlige tegn.
   const { maksLengde } = feltvisning[felt.felt] ?? {};
   if (maksLengde !== undefined) {
     const trimmet = verdi.trim();
     if ([...trimmet].length > maksLengde) {
       return `${felt.etikett} kan ha opptil ${maksLengde} tegn`;
     }
-    if (/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(trimmet)) {
-      return `${felt.etikett} kan ikke inneholde linjeskift eller usynlige tegn`;
+    if (/(?!\n|\r)[\p{Cc}\p{Cf}\u2028\u2029]/u.test(trimmet)) {
+      return `${felt.etikett} kan ikke inneholde usynlige tegn`;
     }
   }
   if (felt.datatype === "belop") {
     try {
       lesBelop(verdi, felt.etikett);
-    } catch {
-      return "Beløpet må være et tall med opptil to desimaler";
+    } catch (feil) {
+      return feil instanceof BelopForStortError
+        ? feil.message
+        : "Beløpet må være et tall med opptil to desimaler";
     }
   }
   if (felt.datatype === "tall") {
@@ -102,6 +106,9 @@ export function validerTrinn(
       return feil;
     case "status":
       if (verdier.status === undefined) feil.status = "Velg status";
+      else if (erSammeStatus(verdier.status, tillatteHandlinger.tilstand.status)) {
+        feil.status = "Velg en annen status enn den saken har nå";
+      }
       return feil;
     case "bekreftAvslutning":
       return feil;
@@ -117,8 +124,11 @@ export function validerTrinn(
             }
             try {
               lesBelop(verdi, "Beløpet");
-            } catch {
-              feil[navn] = "Beløpet må være et tall med opptil to desimaler";
+            } catch (feiltype) {
+              feil[navn] =
+                feiltype instanceof BelopForStortError
+                  ? feiltype.message
+                  : "Beløpet må være et tall med opptil to desimaler";
             }
           }
           continue;

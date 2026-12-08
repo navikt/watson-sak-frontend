@@ -1,8 +1,67 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
+import { lagInitialKontrollsaker } from "~/testing/mock-store/saker/fordeling.server";
 import { lagMockStatistikk } from "./mock.server";
 import { StatistikkDiagrammer } from "./StatistikkDiagrammer";
+
+function lagSakerForDiagrammer() {
+  const utgangspunkt = lagInitialKontrollsaker()[0];
+  if (!utgangspunkt) throw new Error("Mangler mock-sak som utgangspunkt for diagramtestene");
+
+  const lagSak = ({
+    id,
+    kategori,
+    steg,
+    status,
+    opprettet,
+    fordelt = true,
+  }: {
+    id: number;
+    kategori: string;
+    steg: "OPPRETTET" | "UTREDNING" | "FORVALTNING";
+    status: "AKTIV" | "VENTER_PA_VEDTAK";
+    opprettet: string;
+    fordelt?: boolean;
+  }) => ({
+    ...utgangspunkt,
+    id,
+    kategori,
+    steg,
+    status,
+    opprettet,
+    enhet: "ky153k",
+    saksbehandlere: {
+      ...utgangspunkt.saksbehandlere,
+      eier: fordelt ? { ...utgangspunkt.saksbehandlere.opprettetAv, enhet: "ky153k" } : null,
+    },
+  });
+
+  return [
+    lagSak({
+      id: 102,
+      kategori: "ARBEID",
+      steg: "UTREDNING",
+      status: "AKTIV",
+      opprettet: "2024-01-15T12:00:00Z",
+    }),
+    lagSak({
+      id: 103,
+      kategori: "SAMLIV",
+      steg: "FORVALTNING",
+      status: "VENTER_PA_VEDTAK",
+      opprettet: "2025-01-15T12:00:00Z",
+    }),
+    lagSak({
+      id: 104,
+      kategori: "ANNET",
+      steg: "OPPRETTET",
+      status: "AKTIV",
+      opprettet: "2026-01-15T12:00:00Z",
+      fordelt: false,
+    }),
+  ];
+}
 
 function renderMedRouter(
   endreData: (
@@ -14,7 +73,7 @@ function renderMedRouter(
       { nivaa: "underavdeling", fra: "2026-09-01", til: "2026-09-30" },
       "Øst",
       "ky153k",
-      { saker: [], navIdent: "Z123456" },
+      { saker: lagSakerForDiagrammer(), navIdent: "Z123456" },
     ),
   );
   const router = createMemoryRouter(
@@ -107,10 +166,10 @@ describe("StatistikkDiagrammer", () => {
       "/alle-saker?steg=OPPRETTET&steg=UTREDNING&steg=FORVALTNING&steg=STRAFFERETTSLIG_VURDERING&steg=POLITI&enhet=ky153k",
     );
     expect(screen.getByRole("link", { name: /Aktive/ }).getAttribute("href")).toBe(
-      "/alle-saker?steg=UTREDNING&steg=STRAFFERETTSLIG_VURDERING&status=AKTIV&status=PAAKLAGET&status=UTEN_STATUS&enhet=ky153k",
+      "/alle-saker?steg=UTREDNING&steg=STRAFFERETTSLIG_VURDERING&status=AKTIV&status=PAAKLAGET&enhet=ky153k",
     );
     expect(screen.getByRole("link", { name: /Venter på andre/ }).getAttribute("href")).toBe(
-      "/alle-saker?steg=OPPRETTET&steg=UTREDNING&steg=FORVALTNING&steg=STRAFFERETTSLIG_VURDERING&steg=POLITI&status=VENTER_PA_INFORMASJON&status=VENTER_PA_VEDTAK&status=VENTER_PA_RESULTAT&status=I_BERO&status=HOS_FORVALTNING&status=HOS_POLITI&enhet=ky153k",
+      "/alle-saker?steg=OPPRETTET&steg=UTREDNING&steg=FORVALTNING&steg=STRAFFERETTSLIG_VURDERING&steg=POLITI&status=VENTER_PA_INFORMASJON&status=VENTER_PA_VEDTAK&status=VENTER_PA_RESULTAT&status=I_BERO&enhet=ky153k",
     );
     expect(screen.getByRole("link", { name: /Ikke fordelt/ }).getAttribute("href")).toBe(
       "/fordeling",
@@ -137,7 +196,7 @@ describe("StatistikkDiagrammer", () => {
       "/alle-saker?steg=OPPRETTET&steg=UTREDNING&steg=FORVALTNING&steg=STRAFFERETTSLIG_VURDERING&steg=POLITI&enhet=ky153k&enhet=je679z&ansvarlig=MEG",
     );
     expect(screen.getByRole("link", { name: /Aktive/ }).getAttribute("href")).toBe(
-      "/alle-saker?steg=UTREDNING&steg=STRAFFERETTSLIG_VURDERING&status=AKTIV&status=PAAKLAGET&status=UTEN_STATUS&enhet=ky153k&enhet=je679z&ansvarlig=MEG",
+      "/alle-saker?steg=UTREDNING&steg=STRAFFERETTSLIG_VURDERING&status=AKTIV&status=PAAKLAGET&enhet=ky153k&enhet=je679z&ansvarlig=MEG",
     );
     expect(
       screen.getAllByRole("link").every((link) => !link.getAttribute("href")?.includes("Z123456")),
@@ -269,13 +328,31 @@ describe("StatistikkDiagrammer", () => {
     expect(screen.getByRole("button", { name: /Bevisets stilling/ })).toBeDefined();
   });
 
-  it("viser snitt dager for avsluttede saker når backend leverer det", () => {
+  it("viser snittdager fra utredning for avsluttede saker", () => {
     renderMedRouter((data) => ({
       ...data,
-      periodeTall: { ...data.periodeTall, snittDagerAvsluttet: 41 },
+      periodeTall: { ...data.periodeTall, snittDagerAvsluttet: 12 },
     }));
 
-    expect(screen.getByText("Snitt 41 dager")).toBeDefined();
+    expect(screen.getByText("Snitt 12 dager fra utredning")).toBeDefined();
+  });
+
+  it("viser «under 1 dag» når snittet for avsluttede saker er null dager", () => {
+    renderMedRouter((data) => ({
+      ...data,
+      periodeTall: { ...data.periodeTall, snittDagerAvsluttet: 0 },
+    }));
+
+    expect(screen.getByText("Snitt under 1 dag fra utredning")).toBeDefined();
+  });
+
+  it("bruker entall når snittet for avsluttede saker er én dag", () => {
+    renderMedRouter((data) => ({
+      ...data,
+      periodeTall: { ...data.periodeTall, snittDagerAvsluttet: 1 },
+    }));
+
+    expect(screen.getByText("Snitt 1 dag fra utredning")).toBeDefined();
   });
 
   it("faller tilbake til «i perioden» uten snitt for avsluttede saker", () => {

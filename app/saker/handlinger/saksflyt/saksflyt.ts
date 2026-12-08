@@ -83,7 +83,7 @@ export type Feltvisning = {
   beskrivelse?: string;
   /** Låste valg vises som en nedtrekksliste. */
   valg?: readonly string[];
-  /** Tekstfeltet vises på én linje og har maks lengde. Andre tekstfelt er flerlinjede. */
+  /** Maks antall tegn i tekstfeltet. Viser tegnteller og valideres før innsending. */
   maksLengde?: number;
   /** Feltet vises smalt med enheten til høyre, for eksempel «kr» eller «timer». */
   enhet?: string;
@@ -438,6 +438,13 @@ export function hentHandlinger(tillatteHandlinger: TillatteHandlingerResponse): 
 
 /** Verdien som representerer «ingen status» i skjemaet. Serveren tolker den som `null`. */
 export const INGEN_STATUS = "__NULL__";
+
+/** Sammenligner statuser. Manglende status og skjemaets null-verdi betyr `AKTIV`. */
+export function erSammeStatus(a: string | null | undefined, b: string | null | undefined): boolean {
+  const normaliser = (status: string | null | undefined) =>
+    status === null || status === undefined || status === INGEN_STATUS ? "AKTIV" : status;
+  return normaliser(a) === normaliser(b);
+}
 
 const ytelsesfeltPrefiks = "ytelser[].";
 

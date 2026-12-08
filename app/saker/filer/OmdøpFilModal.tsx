@@ -1,12 +1,13 @@
 import { PencilIcon } from "@navikt/aksel-icons";
-import { Alert, Button, Modal, TextField, VStack } from "@navikt/ds-react";
+import { Alert, Button, Modal, VStack } from "@navikt/ds-react";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { sporHendelse } from "~/analytics/analytics";
+import { TekstfeltMedTeller } from "~/komponenter/TekstfeltMedTeller";
 import { erTekniskFeilSvar, Innsendingsfeil } from "~/feilhåndtering/Innsendingsfeil";
 import { INNSENDINGSFEIL } from "~/feilhåndtering/feilmeldinger";
 import { RouteConfig } from "~/routeConfig";
-import { filnavnSchema, splittFilnavn } from "./filnavn-utils";
+import { FILNAVN_MAKS_LENGDE, filnavnSchema, splittFilnavn } from "./filnavn-utils";
 
 interface OmdøpFilModalProps {
   filId: string;
@@ -89,7 +90,7 @@ export function OmdøpFilModal({ filId, filnavn, sakId, åpen, onClose }: Omdøp
                 {serverfeil}
               </Alert>
             )}
-            <TextField
+            <TekstfeltMedTeller
               label="Filnavn"
               description={
                 endelse ? `Filendelsen ${endelse} beholdes.` : "Filen har ingen filendelse."
@@ -97,7 +98,7 @@ export function OmdøpFilModal({ filId, filnavn, sakId, åpen, onClose }: Omdøp
               value={navn}
               onChange={(event) => setNavn(event.target.value)}
               error={valideringsfeil}
-              maxLength={200}
+              maxLength={FILNAVN_MAKS_LENGDE}
               autoComplete="off"
             />
           </VStack>

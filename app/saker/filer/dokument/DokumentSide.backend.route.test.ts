@@ -4,6 +4,8 @@ import { BackendFeilException } from "~/saker/api-core.server";
 import type { KontrollsakResponse } from "~/saker/types.backend";
 import type { Route } from "./+types/DokumentSide.route";
 import { lagListe } from "./kommentarer/kommentar-fixtures";
+import { getBackendOboToken } from "~/auth/access-token";
+import { hentMapperstier } from "../mapper/mapper.server";
 
 const mockHentKontrollsak = vi.fn();
 const mockHentDokument = vi.fn();
@@ -42,7 +44,7 @@ vi.mock("~/saker/api.server", () => ({
 }));
 
 vi.mock("../mapper/mapper.server", () => ({
-  hentMapperstier: async () => [],
+  hentMapperstier: vi.fn(async () => []),
   hentMapperstierFraMock: () => [],
 }));
 
@@ -107,17 +109,20 @@ describe("DokumentSide loader — kommentarfeil", () => {
     expect(resultat.kommentarliste.traader).toHaveLength(1);
   });
 
-  it("viser dokumentet uten skrivehandlinger for lesebruker som eier saken", async () => {
+  it("avviser Holmes før saksdata, dokument, historikk, kommentarer eller mapper hentes", async () => {
     brukerstatus.erLesebruker = true;
-    mockHentKontrollsak.mockResolvedValue({ ...sak, steg: "UTREDES" });
-    mockHentKommentarliste.mockResolvedValue(lagListe());
 
-    const resultat = await hent();
+    await expect(hent()).rejects.toMatchObject({
+      data: { avvisningsgrunn: "HOLMES_LESEBRUKER" },
+      init: { status: 403 },
+    });
 
-    expect(resultat.kanRedigere).toBe(false);
-    expect(resultat.kanEndreMapper).toBe(false);
-    expect(resultat.kanFlytteDokumenter).toBe(false);
-    expect(resultat.kommentarliste.kanKommentere).toBe(false);
+    expect(getBackendOboToken).not.toHaveBeenCalled();
+    expect(mockHentKontrollsak).not.toHaveBeenCalled();
+    expect(mockHentDokument).not.toHaveBeenCalled();
+    expect(mockHentDokumentHistorikk).not.toHaveBeenCalled();
+    expect(mockHentKommentarliste).not.toHaveBeenCalled();
+    expect(hentMapperstier).not.toHaveBeenCalled();
   });
 });
 

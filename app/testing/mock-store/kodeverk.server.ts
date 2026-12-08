@@ -98,15 +98,15 @@ export const mockOppgavekodeverk: Record<Tema, Oppgavekodeverk> = {
     ],
     oppgavetyper: [
       { oppgavetype: "BEH_SAK", term: "Behandle sak" },
+      { oppgavetype: "JFR", term: "Journalføring" },
       { oppgavetype: "VUR", term: "Vurder dokument" },
+      { oppgavetype: "VURD_BREV", term: "Vurder brev" },
       { oppgavetype: "VUR_KONS_YTE", term: "Vurder konsekvens for ytelse" },
     ],
   },
   KTA: {
-    gjelderverdier: [
-      { behandlingstema: "ab0014", behandlingstemaTerm: "Arbeidsavklaringspenger" },
-      { behandlingstema: "ab0356", behandlingstemaTerm: "Dagpenger" },
-    ],
+    // Kontroll anmeldelse har ingen gjelderverdier i Gosys.
+    gjelderverdier: [],
     oppgavetyper: [
       { oppgavetype: "BEH_SAK", term: "Behandle sak" },
       { oppgavetype: "VUR", term: "Vurder dokument" },
