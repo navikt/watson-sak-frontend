@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { required } from "~/testing/required";
 import {
   arkiverFil,
@@ -33,6 +33,10 @@ describe("mock-store filer", () => {
   beforeEach(() => {
     resetDefaultSession();
     tømFilInnholdslager();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("markerer en fil som arkivert med saksbehandler og journalpost", () => {
@@ -122,6 +126,34 @@ describe("mock-store filer", () => {
     expect(pdf.pdfStatus).toBe("IKKE_AKTUELL");
   });
 
+  it("fullfører PDF-konvertering etter tre sekunder", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-03-07T10:00:00Z"));
+    const dokument = leggTilFil(
+      state(),
+      sakId,
+      new File(["dokument"], "rapport.docx", {
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      }),
+      "Ola Nordmann",
+    );
+
+    expect(hentFilerForSak(state(), sakId).find((fil) => fil.id === dokument.id)?.pdfStatus).toBe(
+      "VENTER",
+    );
+    vi.advanceTimersByTime(2_999);
+    expect(hentFilerForSak(state(), sakId).find((fil) => fil.id === dokument.id)?.pdfStatus).toBe(
+      "VENTER",
+    );
+    vi.advanceTimersByTime(1);
+    expect(hentFilerForSak(state(), sakId).find((fil) => fil.id === dokument.id)?.pdfStatus).toBe(
+      "KLAR",
+    );
+
+    resetDefaultSession();
+    expect(hentFilerForSak(state(), sakId).some((fil) => fil.id === dokument.id)).toBe(false);
+  });
+
   it("returnerer en PDF og markerer nylig generert innhold som klart", async () => {
     const fil = required(
       hentFilerForSak(state(), sakId).find((kandidat) => kandidat.pdfStatus === "IKKE_GENERERT"),
@@ -149,8 +181,10 @@ describe("mock-store filer", () => {
 
     const respons = await hentFilInnhold(state(), sakId, seedetBilde.id);
 
-    expect(respons.headers.get("Content-Type")).toBe("image/svg+xml");
-    expect(await respons.text()).toContain("<svg");
+    expect(respons.headers.get("Content-Type")).toBe("image/png");
+    expect(Array.from(new Uint8Array(await respons.arrayBuffer()).slice(0, 8))).toEqual([
+      137, 80, 78, 71, 13, 10, 26, 10,
+    ]);
   });
 
   it("lagrer ikke innholdet for filer over størrelsesgrensen", async () => {
@@ -161,7 +195,7 @@ describe("mock-store filer", () => {
 
     const respons = await hentFilInnhold(state(), sakId, fil.id);
 
-    expect(respons.headers.get("Content-Type")).toBe("image/svg+xml");
+    expect(respons.headers.get("Content-Type")).toBe("image/png");
   });
 
   it("fjerner innholdet når filen slettes", async () => {
