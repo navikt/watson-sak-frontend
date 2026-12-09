@@ -186,11 +186,11 @@ describe("FilTre", () => {
   );
 
   it("laster ned filer via riktig vedleggsrute", async () => {
-    const klikketUrl: string[] = [];
+    const klikketLenker: { url: string; nedlasting: string | null }[] = [];
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
       this: HTMLAnchorElement,
     ) {
-      klikketUrl.push(this.href);
+      klikketLenker.push({ url: this.href, nedlasting: this.getAttribute("download") });
     });
     const pdf = { ...mockFiler[0], id: "pdf" };
     const word = {
@@ -204,15 +204,21 @@ describe("FilTre", () => {
     await velgIMeny("anmeldelse.pdf", "Last ned som PDF");
     await velgIMeny("screenshot.png", "Last ned som PDF");
 
-    expect(klikketUrl).toEqual([
-      new URL(
-        `${RouteConfig.API.SAK_FIL.replace(":sakId", "SAK-1").replace(":filId", "pdf")}?nedlasting=true`,
-        window.location.origin,
-      ).href,
-      new URL(
-        `${RouteConfig.API.SAK_FIL_PDF.replace(":sakId", "SAK-1").replace(":filId", "word")}?nedlasting=true`,
-        window.location.origin,
-      ).href,
+    expect(klikketLenker).toEqual([
+      {
+        url: new URL(
+          `${RouteConfig.API.SAK_FIL.replace(":sakId", "SAK-1").replace(":filId", "pdf")}?nedlasting=true`,
+          window.location.origin,
+        ).href,
+        nedlasting: "",
+      },
+      {
+        url: new URL(
+          `${RouteConfig.API.SAK_FIL_PDF.replace(":sakId", "SAK-1").replace(":filId", "word")}?nedlasting=true`,
+          window.location.origin,
+        ).href,
+        nedlasting: "",
+      },
     ]);
   });
 

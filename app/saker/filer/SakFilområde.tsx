@@ -1,7 +1,7 @@
 import { FilePlusIcon, FolderPlusIcon, NotePencilIcon, UploadIcon } from "@navikt/aksel-icons";
 import { BodyShort, Box, Button, Heading, HStack, Link, Loader, VStack } from "@navikt/ds-react";
 import { useEffect, useRef, useState } from "react";
-import { Link as RouterLink, useFetcher, useRevalidator } from "react-router";
+import { Link as RouterLink, useFetcher } from "react-router";
 import { sporHendelse } from "~/analytics/analytics";
 import { Kort } from "~/komponenter/Kort";
 import type { MalId } from "~/saker/filer/dokument/maler";
@@ -133,27 +133,39 @@ export function SakFilområde({
   const opplastingFetcher = useFetcher<
     FilResponse | { message: string } | { ok: false; feil?: string; feilId: string; teknisk: true }
   >();
+  const pdfStatusFetcher = useFetcher<FilResponse[]>();
+  const { data: pdfStatusData, load: loadPdfStatus, state: pdfStatusState } = pdfStatusFetcher;
   const inputRef = useRef<HTMLInputElement>(null);
   const lasterOpp = opplastingFetcher.state !== "idle";
-  const { state: revalidatorState, revalidate } = useRevalidator();
-  const venterPåPdf = filer.some((fil) => fil.pdfStatus === "VENTER");
   const url = RouteConfig.API.SAK_FILER.replace(":sakId", sakId);
+  const [visteFiler, settVisteFiler] = useState(filer);
+  const venterPåPdf = visteFiler.some((fil) => fil.pdfStatus === "VENTER");
+
+  useEffect(() => {
+    settVisteFiler(filer);
+  }, [filer]);
+
+  useEffect(() => {
+    if (pdfStatusData) settVisteFiler(pdfStatusData);
+  }, [pdfStatusData]);
 
   useEffect(() => {
     if (!venterPåPdf) return;
     const intervall = window.setInterval(() => {
-      if (document.visibilityState !== "visible" || revalidatorState !== "idle") return;
-      revalidate();
+      if (document.visibilityState !== "visible" || pdfStatusState !== "idle") return;
+      loadPdfStatus(url);
     }, 5_000);
     return () => window.clearInterval(intervall);
-  }, [revalidate, revalidatorState, venterPåPdf]);
+  }, [loadPdfStatus, pdfStatusState, url, venterPåPdf]);
 
   // Det syntetiske migreringsnotatet vises som eget kort (kun i lokal mock), ikke også i mappetreet.
   const synligeDokumenter = dokumenter.filter(
     (dokument) => dokument.id !== migreringsnotatEksempel?.id,
   );
-  const synligeFiler = filer.filter((fil) => !fil.lastetOppFraDokument);
-  const alleMapper = flatMappeliste(byggFilTre(mapper, synligeDokumenter, filer)).map((m) => m.sti);
+  const synligeFiler = visteFiler.filter((fil) => !fil.lastetOppFraDokument);
+  const alleMapper = flatMappeliste(byggFilTre(mapper, synligeDokumenter, visteFiler)).map(
+    (m) => m.sti,
+  );
 
   const [klientfeil, settKlientfeil] = useState<string | null>(null);
   const feilFraServer =

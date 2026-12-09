@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRoutesStub, data } from "react-router";
-import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RouteConfig } from "~/routeConfig";
 import { DokumentTre } from "./DokumentTre";
@@ -105,57 +104,72 @@ function renderTre(
 }
 
 describe("SakFilområde", () => {
-  it("revaliderer mens PDF lages, men ikke i skjult fane eller etter at PDF er klar", async () => {
+  it("henter bare fillisten mens PDF lages, men ikke i skjult fane eller etter at PDF er klar", async () => {
     vi.useFakeTimers();
-    const loader = vi.fn(() => null);
-    function OmrådeMedVentendePdf() {
-      const [venter, settVenter] = useState(true);
-      return (
-        <>
-          <button type="button" onClick={() => settVenter(false)}>
-            Fullfør PDF
-          </button>
-          <SakFilområde
-            dokumenter={[]}
-            filer={[{ ...mockFiler[0], pdfStatus: venter ? "VENTER" : "KLAR" }]}
-            sakId="ABC-123"
-            steg="UTREDNING"
-          />
-        </>
-      );
-    }
+    const sideLoader = vi.fn(() => null);
+    const ventendeFil: FilResponse = {
+      ...mockFiler[0],
+      contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      pdfStatus: "VENTER",
+    };
+    const klarFil: FilResponse = { ...ventendeFil, pdfStatus: "KLAR" };
+    const filerLoader = vi.fn(async () => [klarFil]);
+    let fullførFilerespons!: () => void;
+    const ventendeFilerespons = new Promise<FilResponse[]>((resolve) => {
+      fullførFilerespons = () => resolve([klarFil]);
+    });
+    filerLoader.mockImplementationOnce(() => ventendeFilerespons);
     const Stub = createRoutesStub([
-      { path: "/saker/:sakId", loader, Component: OmrådeMedVentendePdf },
+      {
+        path: "/saker/:sakId",
+        loader: sideLoader,
+        Component: () => (
+          <SakFilområde dokumenter={[]} filer={[ventendeFil]} sakId="ABC-123" steg="UTREDNING" />
+        ),
+      },
+      { path: RouteConfig.API.SAK_FILER, loader: filerLoader },
     ]);
     const resultat = render(<Stub initialEntries={["/saker/ABC-123"]} />);
     await act(async () => {
       await Promise.resolve();
     });
-    expect(loader).toHaveBeenCalledTimes(1);
+    expect(sideLoader).toHaveBeenCalledTimes(1);
+    expect(filerLoader).not.toHaveBeenCalled();
 
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5_000);
     });
-    expect(loader).toHaveBeenCalledTimes(1);
+    expect(filerLoader).not.toHaveBeenCalled();
 
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5_000);
     });
-    expect(loader).toHaveBeenCalledTimes(2);
-
-    fireEvent.click(screen.getByRole("button", { name: "Fullfør PDF" }));
+    expect(filerLoader).toHaveBeenCalledTimes(1);
+    expect(sideLoader).toHaveBeenCalledTimes(1);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10_000);
     });
-    expect(loader).toHaveBeenCalledTimes(2);
+    expect(filerLoader).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      fullførFilerespons();
+      await ventendeFilerespons;
+      await Promise.resolve();
+    });
+    fireEvent.click(screen.getByRole("button", { name: `Handlinger for ${ventendeFil.filnavn}` }));
+    expect(screen.getByRole("menuitem", { name: "Last ned som PDF" })).toBeDefined();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(filerLoader).toHaveBeenCalledTimes(1);
+    expect(sideLoader).toHaveBeenCalledTimes(1);
 
     resultat.unmount();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10_000);
     });
-    expect(loader).toHaveBeenCalledTimes(2);
+    expect(filerLoader).toHaveBeenCalledTimes(1);
   });
 
   it("viser heading 'Filer' alltid", () => {

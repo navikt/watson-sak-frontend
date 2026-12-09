@@ -63,6 +63,7 @@ function antallFilerTekst(antall: number) {
 function lastNedFil(url: string) {
   const lenke = document.createElement("a");
   lenke.href = url;
+  lenke.download = "";
   lenke.click();
 }
 
