@@ -182,9 +182,39 @@ describe("mock-store filer", () => {
     const respons = await hentFilInnhold(state(), sakId, seedetBilde.id);
 
     expect(respons.headers.get("Content-Type")).toBe("image/png");
-    expect(Array.from(new Uint8Array(await respons.arrayBuffer()).slice(0, 8))).toEqual([
-      137, 80, 78, 71, 13, 10, 26, 10,
-    ]);
+    const png = new Uint8Array(await respons.arrayBuffer());
+    expect(Array.from(png.slice(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+
+    const lesUInt32 = (offset: number) =>
+      ((png[offset] << 24) | (png[offset + 1] << 16) | (png[offset + 2] << 8) | png[offset + 3]) >>>
+      0;
+    const crc32 = (bytes: Uint8Array) => {
+      let crc = 0xffffffff;
+      for (const byte of bytes) {
+        crc ^= byte;
+        for (let bit = 0; bit < 8; bit++) {
+          crc = (crc >>> 1) ^ ((crc & 1) === 1 ? 0xedb88320 : 0);
+        }
+      }
+      return (crc ^ 0xffffffff) >>> 0;
+    };
+
+    let offset = 8;
+    let chunkCount = 0;
+    while (offset < png.length) {
+      const lengde = lesUInt32(offset);
+      const typeOgData = png.slice(offset + 4, offset + 8 + lengde);
+      expect(crc32(typeOgData)).toBe(lesUInt32(offset + 8 + lengde));
+      if (chunkCount === 0) {
+        expect(String.fromCharCode(...typeOgData.slice(0, 4))).toBe("IHDR");
+        expect(lesUInt32(offset + 8)).toBe(1);
+        expect(lesUInt32(offset + 12)).toBe(1);
+      }
+      offset += 12 + lengde;
+      chunkCount++;
+    }
+    expect(offset).toBe(png.length);
+    expect(chunkCount).toBeGreaterThan(0);
   });
 
   it("lagrer ikke innholdet for filer over størrelsesgrensen", async () => {
