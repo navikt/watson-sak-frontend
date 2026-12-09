@@ -303,6 +303,8 @@ function SakDetaljSideInnhold() {
               </Feilmelding>
             ) : filTilstand === "vis" ? (
               <SakFilområde
+                // Ny instans per sak, så pollingtilstand og svar fra forrige sak aldri brukes etter saksbytte.
+                key={`filomrade-${saksreferanse}`}
                 dokumenter={dokumenter}
                 filer={filer}
                 mapper={mapper}
