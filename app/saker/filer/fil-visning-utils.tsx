@@ -1,7 +1,8 @@
 import { EyeIcon } from "@navikt/aksel-icons";
-import { Button } from "@navikt/ds-react";
+import { Button, Loader, Tooltip } from "@navikt/ds-react";
 import { sporHendelse } from "~/analytics/analytics";
 import { RouteConfig } from "~/routeConfig";
+import type { FilResponse } from "./typer";
 
 /**
  * Formaterer en ISO-tidsstempel-streng som en norsk dato (dag, kort måned, år).
@@ -16,28 +17,59 @@ export function formaterDato(isoString: string): string {
 }
 
 interface ÅpneFilKnappProps {
-  filId: string;
-  filnavn: string;
+  fil: Pick<FilResponse, "id" | "filnavn" | "pdfStatus">;
   sakId: string;
 }
 
 /** Knapp som åpner/forhåndsviser en fil i en ny fane. Laster ikke ned filen til disk. */
-export function ÅpneFilKnapp({ filId, filnavn, sakId }: ÅpneFilKnappProps) {
-  const url = RouteConfig.API.SAK_FIL.replace(":sakId", sakId).replace(":filId", filId);
+export function ÅpneFilKnapp({ fil, sakId }: ÅpneFilKnappProps) {
+  const visSomPdf = fil.pdfStatus === "KLAR" || fil.pdfStatus === "IKKE_GENERERT";
+  const venterPåPdf = fil.pdfStatus === "VENTER";
+  const kanIkkeVise = fil.pdfStatus === "FEILET" || fil.pdfStatus === "IKKE_STOTTET";
+  const deaktivert = venterPåPdf || kanIkkeVise;
+  const tooltip = venterPåPdf
+    ? "Lager PDF …"
+    : kanIkkeVise
+      ? "Kan ikke vises i nettleseren"
+      : visSomPdf
+        ? "Vis som PDF"
+        : undefined;
+  const url = (visSomPdf ? RouteConfig.API.SAK_FIL_PDF : RouteConfig.API.SAK_FIL)
+    .replace(":sakId", sakId)
+    .replace(":filId", fil.id);
 
   function håndterÅpning() {
+    if (deaktivert) return;
     sporHendelse("vedlegg åpnet");
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
-  return (
+  const knapp = (
     <Button
       type="button"
       variant="tertiary-neutral"
       size="xsmall"
-      icon={<EyeIcon aria-hidden />}
-      aria-label={`Åpne ${filnavn}`}
+      icon={venterPåPdf ? <Loader size="xsmall" aria-hidden /> : <EyeIcon aria-hidden />}
+      aria-label={
+        visSomPdf
+          ? `Vis som PDF: ${fil.filnavn}`
+          : venterPåPdf
+            ? `Lager PDF …: ${fil.filnavn}`
+            : kanIkkeVise
+              ? `Kan ikke vises i nettleseren: ${fil.filnavn}`
+              : `Åpne ${fil.filnavn}`
+      }
+      aria-disabled={deaktivert || undefined}
+      className={deaktivert ? "cursor-not-allowed opacity-50" : undefined}
       onClick={håndterÅpning}
     />
+  );
+
+  return tooltip ? (
+    <Tooltip content={tooltip} describesChild>
+      {knapp}
+    </Tooltip>
+  ) : (
+    knapp
   );
 }

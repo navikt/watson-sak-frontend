@@ -4,6 +4,7 @@ import {
   arkiverFil,
   hentFilerForSak,
   hentFilInnhold,
+  hentPdfInnhold,
   leggTilFil,
   opprettArkivertFilFraDokument,
   omdøpFil,
@@ -104,6 +105,41 @@ describe("mock-store filer", () => {
 
     expect(respons.headers.get("Content-Type")).toBe("image/png");
     expect(await respons.text()).toBe("bildebytes");
+  });
+
+  it("setter PDF-status ved opplasting etter filtype", () => {
+    const dokument = leggTilFil(
+      state(),
+      sakId,
+      new File(["dokument"], "rapport.docx", {
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      }),
+      "Ola Nordmann",
+    );
+    const pdf = lastOppPdf("rapport.pdf");
+
+    expect(dokument.pdfStatus).toBe("VENTER");
+    expect(pdf.pdfStatus).toBe("IKKE_AKTUELL");
+  });
+
+  it("returnerer en PDF og markerer nylig generert innhold som klart", async () => {
+    const fil = required(
+      hentFilerForSak(state(), sakId).find((kandidat) => kandidat.pdfStatus === "IKKE_GENERERT"),
+    );
+
+    const respons = hentPdfInnhold(state(), sakId, fil.id);
+
+    expect(respons.status).toBe(200);
+    expect(respons.headers.get("Content-Type")).toBe("application/pdf");
+    expect(respons.headers.get("Content-Disposition")).toContain("inline;");
+    expect(await respons.text()).toContain("%PDF-1.4");
+    expect(fil.pdfStatus).toBe("KLAR");
+
+    resetDefaultSession();
+    expect(
+      required(hentFilerForSak(state(), sakId).find((kandidat) => kandidat.id === fil.id))
+        .pdfStatus,
+    ).toBe("IKKE_GENERERT");
   });
 
   it("gir en placeholder for seedede bilder uten innhold", async () => {

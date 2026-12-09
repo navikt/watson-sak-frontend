@@ -21,6 +21,9 @@ const filResponseSchema = z.object({
   contentType: z.string(),
   opprettetAv: z.string(),
   opprettet: z.string(),
+  pdfStatus: z
+    .enum(["IKKE_AKTUELL", "VENTER", "KLAR", "FEILET", "IKKE_STOTTET", "IKKE_GENERERT"])
+    .default("IKKE_AKTUELL"),
   bruktIDokumenter: z.array(dokumentReferanseSchema).default([]),
   arkivert: z.string().nullish(),
   arkivertAv: z.string().nullish(),

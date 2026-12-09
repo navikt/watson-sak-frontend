@@ -12,6 +12,7 @@ const mockFiler: FilResponse[] = [
     contentType: "application/pdf",
     opprettetAv: "Ola Nordmann",
     opprettet: "2026-02-15T10:30:00Z",
+    pdfStatus: "IKKE_AKTUELL",
     bruktIDokumenter: [],
   },
   {
@@ -21,6 +22,7 @@ const mockFiler: FilResponse[] = [
     contentType: "image/png",
     opprettetAv: "Kari Hansen",
     opprettet: "2026-03-01T14:00:00Z",
+    pdfStatus: "IKKE_AKTUELL",
     bruktIDokumenter: [],
   },
 ];

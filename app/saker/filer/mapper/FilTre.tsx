@@ -365,7 +365,7 @@ export function FilTre({
         liProps={radProps(element, mappe, harMeny)}
         handlinger={
           <HStack gap="space-1" align="center" wrap={false}>
-            <ÅpneFilKnapp filId={fil.id} filnavn={fil.filnavn} sakId={sakId} />
+            <ÅpneFilKnapp fil={fil} sakId={sakId} />
             {harMeny && (
               <Elementmeny label={`Handlinger for ${fil.filnavn}`} {...menyProps(`fil:${fil.id}`)}>
                 {flyttValg(element)}
