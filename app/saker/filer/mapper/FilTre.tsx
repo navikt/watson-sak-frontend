@@ -362,8 +362,7 @@ export function FilTre({
     const lastNedOriginalUrl = `${RouteConfig.API.SAK_FIL.replace(":sakId", sakId).replace(":filId", fil.id)}?nedlasting=true`;
     const lastNedSomPdfUrl = `${RouteConfig.API.SAK_FIL_PDF.replace(":sakId", sakId).replace(":filId", fil.id)}?nedlasting=true`;
     const harOriginalPdf = fil.contentType === "application/pdf";
-    const kanLasteNedGenerertPdf =
-      fil.pdfStatus === "KLAR" || fil.pdfStatus === "IKKE_GENERERT";
+    const kanLasteNedGenerertPdf = fil.pdfStatus === "KLAR" || fil.pdfStatus === "IKKE_GENERERT";
     return (
       <FilerRad
         key={`fil:${fil.id}`}

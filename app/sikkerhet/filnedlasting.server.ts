@@ -45,8 +45,7 @@ type Filvalg = {
 
 export function filtrerFilrespons(backendRespons: Response, valg: Filvalg = {}): Response {
   const contentType = backendRespons.headers.get("Content-Type") ?? "application/octet-stream";
-  const kanVisesInline =
-    !valg.tvingNedlasting && TRYGGE_INLINE_TYPER.has(medietype(contentType));
+  const kanVisesInline = !valg.tvingNedlasting && TRYGGE_INLINE_TYPER.has(medietype(contentType));
 
   const headers = new Headers({
     "Content-Type": contentType,

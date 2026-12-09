@@ -11,13 +11,7 @@ export type DokumentReferanse = {
   tittel: string;
 };
 
-export type PdfStatus =
-  | "IKKE_AKTUELL"
-  | "VENTER"
-  | "KLAR"
-  | "FEILET"
-  | "IKKE_STOTTET"
-  | "IKKE_GENERERT";
+type PdfStatus = "IKKE_AKTUELL" | "VENTER" | "KLAR" | "FEILET" | "IKKE_STOTTET" | "IKKE_GENERERT";
 
 /** Metadata for en opplastet fil tilknyttet en kontrollsak. */
 export type FilResponse = {

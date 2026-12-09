@@ -648,7 +648,9 @@ describe("SakFilområde", () => {
         redigerbar: false,
         kanEndreFiler: false,
       });
-      fireEvent.click(screen.getByRole("button", { name: `Handlinger for ${mockFiler[0].filnavn}` }));
+      fireEvent.click(
+        screen.getByRole("button", { name: `Handlinger for ${mockFiler[0].filnavn}` }),
+      );
       expect(screen.getByRole("menuitem", { name: "Last ned som PDF" })).toBeDefined();
       expect(screen.queryByRole("menuitem", { name: "Slett" })).toBeNull();
     });

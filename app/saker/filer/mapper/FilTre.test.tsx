@@ -147,24 +147,49 @@ describe("FilTre", () => {
   it.each([
     ["application/pdf", "IKKE_AKTUELL", ["Last ned som PDF"]],
     ["image/png", "IKKE_AKTUELL", ["Last ned original"]],
-    ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "KLAR", ["Last ned original", "Last ned som PDF"]],
-    ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "IKKE_GENERERT", ["Last ned original", "Last ned som PDF"]],
-    ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "VENTER", ["Last ned original"]],
-    ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "FEILET", ["Last ned original"]],
-    ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "IKKE_STOTTET", ["Last ned original"]],
-  ] as const)("viser nedlastingsvalg for %s med PDF-status %s", async (contentType, pdfStatus, valg) => {
-    const fil = { ...mockFiler[1], contentType, pdfStatus } as FilResponse;
-    await renderSeksjon({ filer: [fil], sakId: "SAK-1", kanEndreFiler: false });
+    [
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "KLAR",
+      ["Last ned original", "Last ned som PDF"],
+    ],
+    [
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "IKKE_GENERERT",
+      ["Last ned original", "Last ned som PDF"],
+    ],
+    [
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "VENTER",
+      ["Last ned original"],
+    ],
+    [
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "FEILET",
+      ["Last ned original"],
+    ],
+    [
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "IKKE_STOTTET",
+      ["Last ned original"],
+    ],
+  ] as const)(
+    "viser nedlastingsvalg for %s med PDF-status %s",
+    async (contentType, pdfStatus, valg) => {
+      const fil = { ...mockFiler[1], contentType, pdfStatus } as FilResponse;
+      await renderSeksjon({ filer: [fil], sakId: "SAK-1", kanEndreFiler: false });
 
-    fireEvent.click(screen.getByRole("button", { name: `Handlinger for ${fil.filnavn}` }));
+      fireEvent.click(screen.getByRole("button", { name: `Handlinger for ${fil.filnavn}` }));
 
-    const menyvalg = await screen.findAllByRole("menuitem");
-    expect(menyvalg.map((valg) => valg.textContent?.trim())).toEqual(valg);
-  });
+      const menyvalg = await screen.findAllByRole("menuitem");
+      expect(menyvalg.map((valg) => valg.textContent?.trim())).toEqual(valg);
+    },
+  );
 
   it("laster ned filer via riktig vedleggsrute", async () => {
     const klikketUrl: string[] = [];
-    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
       klikketUrl.push(this.href);
     });
     const pdf = { ...mockFiler[0], id: "pdf" };
