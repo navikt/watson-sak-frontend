@@ -133,9 +133,8 @@ export function SakFilområde({
   const opplastingFetcher = useFetcher<
     FilResponse | { message: string } | { ok: false; feil?: string; feilId: string; teknisk: true }
   >();
-  const pdfStatusFetcher = useFetcher<FilResponse[]>();
-  const { data: pdfStatusData, load: loadPdfStatus, state: pdfStatusState } = pdfStatusFetcher;
   const inputRef = useRef<HTMLInputElement>(null);
+  const pdfStatusHenting = useRef(false);
   const lasterOpp = opplastingFetcher.state !== "idle";
   const url = RouteConfig.API.SAK_FILER.replace(":sakId", sakId);
   const [visteFiler, settVisteFiler] = useState(filer);
@@ -146,17 +145,43 @@ export function SakFilområde({
   }, [filer]);
 
   useEffect(() => {
-    if (pdfStatusData) settVisteFiler(pdfStatusData);
-  }, [pdfStatusData]);
-
-  useEffect(() => {
     if (!venterPåPdf) return;
+    const abortController = new AbortController();
+    let aktiv = true;
     const intervall = window.setInterval(() => {
-      if (document.visibilityState !== "visible" || pdfStatusState !== "idle") return;
-      loadPdfStatus(url);
+      if (
+        document.visibilityState !== "visible" ||
+        pdfStatusHenting.current ||
+        abortController.signal.aborted
+      ) {
+        return;
+      }
+
+      pdfStatusHenting.current = true;
+      void (async () => {
+        try {
+          const response = await fetch(url, {
+            headers: { Accept: "application/json" },
+            signal: abortController.signal,
+          });
+          if (!response.ok) return;
+
+          const data: unknown = await response.json();
+          if (aktiv && Array.isArray(data)) settVisteFiler(data as FilResponse[]);
+        } catch {
+          // Midlertidige feil prøves på nytt ved neste intervall.
+        } finally {
+          if (aktiv) pdfStatusHenting.current = false;
+        }
+      })();
     }, 5_000);
-    return () => window.clearInterval(intervall);
-  }, [loadPdfStatus, pdfStatusState, url, venterPåPdf]);
+    return () => {
+      aktiv = false;
+      window.clearInterval(intervall);
+      abortController.abort();
+      pdfStatusHenting.current = false;
+    };
+  }, [url, venterPåPdf]);
 
   // Det syntetiske migreringsnotatet vises som eget kort (kun i lokal mock), ikke også i mappetreet.
   const synligeDokumenter = dokumenter.filter(
