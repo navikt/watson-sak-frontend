@@ -206,10 +206,40 @@ export async function flyttFilTilMappe(
  * Se `filtrerFilrespons` for hvilke headere som slippes gjennom og hvorfor.
  * Unngår bruk av signerte GCS-URLer som krever iam.serviceAccounts.signBlob.
  */
-export async function lastNedFil(token: string, sakId: string, filId: string): Promise<Response> {
-  const respons = await fetch(apiUrl(byggSti`/api/v1/kontrollsaker/${sakId}/filer/${filId}`), {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!respons.ok) await håndterFeil(respons, "Kunne ikke laste ned fil");
-  return filtrerFilrespons(respons);
+export async function lastNedFil(
+  token: string,
+  sakId: string,
+  filId: string,
+  { tvingNedlasting = false }: { tvingNedlasting?: boolean } = {},
+): Promise<Response> {
+  const sti = byggSti`/api/v1/kontrollsaker/${sakId}/filer/${filId}`;
+  return hentFilrespons(token, sti, tvingNedlasting, "Kunne ikke laste ned fil");
+}
+
+/**
+ * Henter PDF-versjonen av en fil. Backend lager den ved første visning hvis den mangler,
+ * så kallet kan ta opptil cirka ett minutt.
+ */
+export async function lastNedFilSomPdf(
+  token: string,
+  sakId: string,
+  filId: string,
+  { tvingNedlasting = false }: { tvingNedlasting?: boolean } = {},
+): Promise<Response> {
+  const sti = byggSti`/api/v1/kontrollsaker/${sakId}/filer/${filId}/pdf`;
+  return hentFilrespons(token, sti, tvingNedlasting, "Kunne ikke hente PDF-versjon av fil");
+}
+
+async function hentFilrespons(
+  token: string,
+  sti: string,
+  tvingNedlasting: boolean,
+  feilmelding: string,
+): Promise<Response> {
+  const url = new URL(apiUrl(sti));
+  // Backend setter også attachment. Proxyen tvinger det uansett, se filtrerFilrespons.
+  if (tvingNedlasting) url.searchParams.set("nedlasting", "true");
+  const respons = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  if (!respons.ok) await håndterFeil(respons, feilmelding);
+  return filtrerFilrespons(respons, { tvingNedlasting });
 }
