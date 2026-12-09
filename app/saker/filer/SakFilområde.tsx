@@ -1,7 +1,7 @@
 import { FilePlusIcon, FolderPlusIcon, NotePencilIcon, UploadIcon } from "@navikt/aksel-icons";
 import { BodyShort, Box, Button, Heading, HStack, Link, Loader, VStack } from "@navikt/ds-react";
 import { useEffect, useRef, useState } from "react";
-import { Link as RouterLink, useFetcher } from "react-router";
+import { Link as RouterLink, useFetcher, useRevalidator } from "react-router";
 import { sporHendelse } from "~/analytics/analytics";
 import { Kort } from "~/komponenter/Kort";
 import type { MalId } from "~/saker/filer/dokument/maler";
@@ -135,7 +135,18 @@ export function SakFilområde({
   >();
   const inputRef = useRef<HTMLInputElement>(null);
   const lasterOpp = opplastingFetcher.state !== "idle";
+  const { state: revalidatorState, revalidate } = useRevalidator();
+  const venterPåPdf = filer.some((fil) => fil.pdfStatus === "VENTER");
   const url = RouteConfig.API.SAK_FILER.replace(":sakId", sakId);
+
+  useEffect(() => {
+    if (!venterPåPdf) return;
+    const intervall = window.setInterval(() => {
+      if (document.visibilityState !== "visible" || revalidatorState !== "idle") return;
+      revalidate();
+    }, 5_000);
+    return () => window.clearInterval(intervall);
+  }, [revalidate, revalidatorState, venterPåPdf]);
 
   // Det syntetiske migreringsnotatet vises som eget kort (kun i lokal mock), ikke også i mappetreet.
   const synligeDokumenter = dokumenter.filter(

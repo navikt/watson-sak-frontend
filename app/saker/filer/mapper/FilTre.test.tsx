@@ -1,8 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRoutesStub, data } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RouteConfig } from "~/routeConfig";
 import type { DokumentNode, FilResponse } from "../typer";
 import { FilTre } from "./FilTre";
+
+afterEach(() => vi.restoreAllMocks());
 
 const mockFiler: FilResponse[] = [
   {
@@ -134,9 +137,88 @@ describe("FilTre", () => {
     expect(screen.getByLabelText("Åpne screenshot.png")).toBeDefined();
   });
 
-  it("viser ingen meny når brukeren verken er sakseier eller kan endre mapper", async () => {
+  it("viser nedlastingsmeny selv om brukeren ikke kan endre filer eller mapper", async () => {
     await renderSeksjon({ filer: mockFiler, sakId: "SAK-1", kanEndreFiler: false });
-    expect(screen.queryByRole("button", { name: "Handlinger for anmeldelse.pdf" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Handlinger for anmeldelse.pdf" }));
+    expect(await screen.findByRole("menuitem", { name: "Last ned som PDF" })).toBeDefined();
+    expect(screen.queryByRole("menuitem", { name: "Slett" })).toBeNull();
+  });
+
+  it.each([
+    ["application/pdf", "IKKE_AKTUELL", ["Last ned som PDF"]],
+    ["image/png", "IKKE_AKTUELL", ["Last ned original"]],
+    ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "KLAR", ["Last ned original", "Last ned som PDF"]],
+    ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "IKKE_GENERERT", ["Last ned original", "Last ned som PDF"]],
+    ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "VENTER", ["Last ned original"]],
+    ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "FEILET", ["Last ned original"]],
+    ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "IKKE_STOTTET", ["Last ned original"]],
+  ] as const)("viser nedlastingsvalg for %s med PDF-status %s", async (contentType, pdfStatus, valg) => {
+    const fil = { ...mockFiler[1], contentType, pdfStatus } as FilResponse;
+    await renderSeksjon({ filer: [fil], sakId: "SAK-1", kanEndreFiler: false });
+
+    fireEvent.click(screen.getByRole("button", { name: `Handlinger for ${fil.filnavn}` }));
+
+    const menyvalg = await screen.findAllByRole("menuitem");
+    expect(menyvalg.map((valg) => valg.textContent?.trim())).toEqual(valg);
+  });
+
+  it("laster ned filer via riktig vedleggsrute", async () => {
+    const klikketUrl: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      klikketUrl.push(this.href);
+    });
+    const pdf = { ...mockFiler[0], id: "pdf" };
+    const word = {
+      ...mockFiler[1],
+      id: "word",
+      contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      pdfStatus: "KLAR",
+    } as FilResponse;
+    await renderSeksjon({ filer: [pdf, word], sakId: "SAK-1", kanEndreFiler: false });
+
+    await velgIMeny("anmeldelse.pdf", "Last ned som PDF");
+    await velgIMeny("screenshot.png", "Last ned som PDF");
+
+    expect(klikketUrl).toEqual([
+      new URL(
+        `${RouteConfig.API.SAK_FIL.replace(":sakId", "SAK-1").replace(":filId", "pdf")}?nedlasting=true`,
+        window.location.origin,
+      ).href,
+      new URL(
+        `${RouteConfig.API.SAK_FIL_PDF.replace(":sakId", "SAK-1").replace(":filId", "word")}?nedlasting=true`,
+        window.location.origin,
+      ).href,
+    ]);
+  });
+
+  it("viser dokumentets PDF- og redigeringsvalg i menyen", async () => {
+    await renderSeksjon({
+      dokumenter: [{ ...mockDokumenter[0], mappe: null }],
+      filer: [],
+      sakId: "SAK-1",
+      kanEndreFiler: false,
+      redigerbar: false,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Handlinger for Saksframlegg" }));
+
+    expect(await screen.findByRole("menuitem", { name: "Last ned som PDF" })).toBeDefined();
+    expect(screen.getByRole("menuitem", { name: "Rediger i Watson Sak" })).toBeDefined();
+  });
+
+  it("viser feilmelding når PDF for dokument ikke kan lastes ned", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 500 }));
+    await renderSeksjon({
+      dokumenter: [{ ...mockDokumenter[0], mappe: null }],
+      filer: [],
+      sakId: "SAK-1",
+      kanEndreFiler: false,
+      redigerbar: false,
+    });
+
+    await velgIMeny("Saksframlegg", "Last ned som PDF");
+
+    expect(await screen.findByText("Vi fikk ikke lastet ned filen. Prøv igjen.")).toBeDefined();
   });
 
   it("viser valg for å gi nytt navn og slette når kanEndreFiler er true", async () => {
@@ -458,9 +540,12 @@ describe("FilTre", () => {
         kanEndreMapper: true,
       };
 
-      it("har ingen meny for dokumenter, siden de verken kan slettes eller flyttes", async () => {
+      it("viser dokumenthandlinger uten sletting eller flytting", async () => {
         await renderSeksjon(ufordelt);
-        expect(screen.queryByRole("button", { name: "Handlinger for Saksframlegg" })).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Handlinger for Saksframlegg" }));
+        expect(await screen.findByRole("menuitem", { name: "Last ned som PDF" })).toBeDefined();
+        expect(screen.queryByRole("menuitem", { name: "Flytt til …" })).toBeNull();
+        expect(screen.queryByRole("menuitem", { name: "Slett" })).toBeNull();
       });
 
       it("kan omdøpe og flytte mapper, men ikke slette dem", async () => {
