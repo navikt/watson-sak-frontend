@@ -81,6 +81,8 @@ interface FilTreProps {
    * Følger retten til å laste opp filer, se `kanLasteOppFiler` i `sakstilgang.ts`.
    */
   kanEndreMapper: boolean;
+  /** Om PDF-forhåndsvisning og de tilhørende menyvalgene er aktivert. */
+  visPdfForhandsvisning: boolean;
   /**
    * Om brukeren kan slette filer og mapper og flytte dokumenter.
    * Krever endretilgang, se `kanEndreSak` i `sakstilgang.ts`.
@@ -107,6 +109,7 @@ export function FilTre({
   redigerbar,
   kanEndreMapper,
   kanEndreFiler,
+  visPdfForhandsvisning,
   lasterOpp = false,
   feilFraServer = null,
   tekniskFeilSvar,
@@ -325,20 +328,24 @@ export function FilTre({
         liProps={radProps(element, mappe, harMeny)}
         handlinger={
           <HStack gap="space-1" align="center" wrap={false}>
-            <DokumentPdfKnapp dokument={dokument} sakId={sakId} />
+            {visPdfForhandsvisning && <DokumentPdfKnapp dokument={dokument} sakId={sakId} />}
             {harMeny && (
               <Elementmeny
                 label={`Handlinger for ${tittel}`}
                 {...menyProps(`dokument:${dokument.id}`)}
               >
-                <DokumentPdfNedlasting
-                  dokument={dokument}
-                  sakId={sakId}
-                  onFeil={settPdfNedlastingFeil}
-                />
-                <ActionMenu.Item onSelect={() => navigate(dokumentUrl)}>
-                  Rediger i Watson Sak
-                </ActionMenu.Item>
+                {visPdfForhandsvisning && (
+                  <>
+                    <DokumentPdfNedlasting
+                      dokument={dokument}
+                      sakId={sakId}
+                      onFeil={settPdfNedlastingFeil}
+                    />
+                    <ActionMenu.Item onSelect={() => navigate(dokumentUrl)}>
+                      Rediger i Watson Sak
+                    </ActionMenu.Item>
+                  </>
+                )}
                 {flyttValg(element)}
                 {redigerbar && (
                   <ActionMenu.Item
@@ -386,25 +393,26 @@ export function FilTre({
         liProps={radProps(element, mappe, harMeny)}
         handlinger={
           <HStack gap="space-1" align="center" wrap={false}>
-            <ÅpneFilKnapp fil={fil} sakId={sakId} />
+            <ÅpneFilKnapp fil={fil} sakId={sakId} visPdfForhandsvisning={visPdfForhandsvisning} />
             {harMeny && (
               <Elementmeny label={`Handlinger for ${fil.filnavn}`} {...menyProps(`fil:${fil.id}`)}>
-                {harOriginalPdf ? (
-                  <ActionMenu.Item onSelect={() => lastNedFil(lastNedOriginalUrl)}>
-                    Last ned som PDF
-                  </ActionMenu.Item>
-                ) : (
-                  <>
+                {visPdfForhandsvisning &&
+                  (harOriginalPdf ? (
                     <ActionMenu.Item onSelect={() => lastNedFil(lastNedOriginalUrl)}>
-                      Last ned original
+                      Last ned som PDF
                     </ActionMenu.Item>
-                    {kanLasteNedGenerertPdf && (
-                      <ActionMenu.Item onSelect={() => lastNedFil(lastNedSomPdfUrl)}>
-                        Last ned som PDF
+                  ) : (
+                    <>
+                      <ActionMenu.Item onSelect={() => lastNedFil(lastNedOriginalUrl)}>
+                        Last ned original
                       </ActionMenu.Item>
-                    )}
-                  </>
-                )}
+                      {kanLasteNedGenerertPdf && (
+                        <ActionMenu.Item onSelect={() => lastNedFil(lastNedSomPdfUrl)}>
+                          Last ned som PDF
+                        </ActionMenu.Item>
+                      )}
+                    </>
+                  ))}
                 {flyttValg(element)}
                 {kanEndreMapper && (
                   <ActionMenu.Item

@@ -71,7 +71,7 @@ export async function hentAlleFeatureFlagg(
   }
   const unleash = await initialiserUnleash();
   const toggles = unleash.getFeatureToggleDefinitions();
-  return toggles
+  const featureFlagg = toggles
     .filter((toggle) => toggle.name !== FeatureFlagg.STATUSMELDING)
     .reduce(
       (acc, toggle) => {
@@ -82,6 +82,10 @@ export async function hentAlleFeatureFlagg(
       },
       {} as Record<FeatureFlagg, boolean>,
     );
+  if (env.ENVIRONMENT === "demo") {
+    featureFlagg[FeatureFlagg.PDF_FORHANDSVISNING] = true;
+  }
+  return featureFlagg;
 }
 
 type Statusmelding = {

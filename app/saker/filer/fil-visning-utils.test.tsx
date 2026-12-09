@@ -11,7 +11,7 @@ describe("ÅpneFilKnapp", () => {
 
   it("åpner originalfilen når PDF-visning ikke er aktuell", () => {
     const åpneVindu = vi.spyOn(window, "open").mockImplementation(() => null);
-    render(<ÅpneFilKnapp fil={fil} sakId="SAK-1" />);
+    render(<ÅpneFilKnapp fil={fil} sakId="SAK-1" visPdfForhandsvisning />);
 
     fireEvent.click(screen.getByRole("button", { name: "Åpne rapport.docx" }));
 
@@ -24,7 +24,7 @@ describe("ÅpneFilKnapp", () => {
 
   it.each(["KLAR", "IKKE_GENERERT"] as const)("åpner PDF når status er %s", (pdfStatus) => {
     const åpneVindu = vi.spyOn(window, "open").mockImplementation(() => null);
-    render(<ÅpneFilKnapp fil={{ ...fil, pdfStatus }} sakId="SAK-1" />);
+    render(<ÅpneFilKnapp fil={{ ...fil, pdfStatus }} sakId="SAK-1" visPdfForhandsvisning />);
 
     fireEvent.click(screen.getByRole("button", { name: "Vis som PDF: rapport.docx" }));
 
@@ -37,7 +37,9 @@ describe("ÅpneFilKnapp", () => {
 
   it("viser at PDF-en lages mens status er VENTER", () => {
     const åpneVindu = vi.spyOn(window, "open").mockImplementation(() => null);
-    render(<ÅpneFilKnapp fil={{ ...fil, pdfStatus: "VENTER" }} sakId="SAK-1" />);
+    render(
+      <ÅpneFilKnapp fil={{ ...fil, pdfStatus: "VENTER" }} sakId="SAK-1" visPdfForhandsvisning />,
+    );
     const knapp = screen.getByRole("button", { name: "Lager PDF …: rapport.docx" });
 
     expect(knapp.getAttribute("aria-disabled")).toBe("true");
@@ -49,7 +51,7 @@ describe("ÅpneFilKnapp", () => {
     "deaktiverer knappen med forklaring når status er %s",
     (pdfStatus) => {
       const åpneVindu = vi.spyOn(window, "open").mockImplementation(() => null);
-      render(<ÅpneFilKnapp fil={{ ...fil, pdfStatus }} sakId="SAK-1" />);
+      render(<ÅpneFilKnapp fil={{ ...fil, pdfStatus }} sakId="SAK-1" visPdfForhandsvisning />);
       const knapp = screen.getByRole("button", {
         name: "Kan ikke vises i nettleseren: rapport.docx",
       });
@@ -59,4 +61,23 @@ describe("ÅpneFilKnapp", () => {
       expect(åpneVindu).not.toHaveBeenCalled();
     },
   );
+
+  it("åpner originalfilen uavhengig av PDF-status når flagget er av", () => {
+    const åpneVindu = vi.spyOn(window, "open").mockImplementation(() => null);
+    render(
+      <ÅpneFilKnapp
+        fil={{ ...fil, pdfStatus: "VENTER" }}
+        sakId="SAK-1"
+        visPdfForhandsvisning={false}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Åpne rapport.docx" }));
+
+    expect(åpneVindu).toHaveBeenCalledWith(
+      "/api/saker/SAK-1/filer/fil-1",
+      "_blank",
+      "noopener,noreferrer",
+    );
+  });
 });

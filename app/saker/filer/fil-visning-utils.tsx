@@ -19,13 +19,16 @@ export function formaterDato(isoString: string): string {
 interface ÅpneFilKnappProps {
   fil: Pick<FilResponse, "id" | "filnavn" | "pdfStatus">;
   sakId: string;
+  visPdfForhandsvisning: boolean;
 }
 
 /** Knapp som åpner/forhåndsviser en fil i en ny fane. Laster ikke ned filen til disk. */
-export function ÅpneFilKnapp({ fil, sakId }: ÅpneFilKnappProps) {
-  const visSomPdf = fil.pdfStatus === "KLAR" || fil.pdfStatus === "IKKE_GENERERT";
-  const venterPåPdf = fil.pdfStatus === "VENTER";
-  const kanIkkeVise = fil.pdfStatus === "FEILET" || fil.pdfStatus === "IKKE_STOTTET";
+export function ÅpneFilKnapp({ fil, sakId, visPdfForhandsvisning }: ÅpneFilKnappProps) {
+  const visSomPdf =
+    visPdfForhandsvisning && (fil.pdfStatus === "KLAR" || fil.pdfStatus === "IKKE_GENERERT");
+  const venterPåPdf = visPdfForhandsvisning && fil.pdfStatus === "VENTER";
+  const kanIkkeVise =
+    visPdfForhandsvisning && (fil.pdfStatus === "FEILET" || fil.pdfStatus === "IKKE_STOTTET");
   const deaktivert = venterPåPdf || kanIkkeVise;
   const tooltip = venterPåPdf
     ? "Lager PDF …"
