@@ -43,11 +43,11 @@ type SidepanelskuffProps = {
 };
 
 export function Sidepanelskuff({ tittel, åpen, onLukk, children }: SidepanelskuffProps) {
-  if (!åpen) return null;
-
+  // Modalen holdes montert slik at lokal tilstand i innholdet (f.eks. kommentarutkast)
+  // overlever lukking.
   return (
     <Modal
-      open
+      open={åpen}
       onClose={onLukk}
       header={{ heading: tittel }}
       closeOnBackdropClick
@@ -73,7 +73,11 @@ export function ResponsivtSidepanel({
   const [erÅpen, setErÅpen] = useState(false);
   const Panel = inlineElement;
   const panel = (
-    <Panel role={role} aria-label={ariaLabel} className={className}>
+    <Panel
+      role={role}
+      aria-label={ariaLabel}
+      className={erBredSkjerm ? className : `min-h-0 flex-1 overflow-y-auto ${className ?? ""}`}
+    >
       {children}
     </Panel>
   );

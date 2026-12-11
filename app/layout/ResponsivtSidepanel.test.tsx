@@ -54,7 +54,6 @@ describe("ResponsivtSidepanel", () => {
 
     expect(screen.getByRole("button", { name: "Filtre" })).toBeDefined();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.queryByText("Filterinnhold")).toBeNull();
   });
 
   it("åpner dialogen med innholdet når brukeren trykker på knappen", () => {

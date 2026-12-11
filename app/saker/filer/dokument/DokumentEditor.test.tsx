@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DokumentInnhold, FilResponse } from "~/saker/filer/typer";
 import { DokumentEditor } from "./DokumentEditor";
 import { byggMalInnhold } from "./maler";
+import { lagListe } from "./kommentarer/kommentar-fixtures";
 import { VARIABEL_FLYTT_MIMETYPE } from "./variabler/VariabelPlugin";
 
 const innhold: DokumentInnhold = [
@@ -65,6 +66,7 @@ function settSkjermbredde(erBred: boolean) {
 
 afterEach(() => {
   Reflect.deleteProperty(window, "matchMedia");
+  Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
 });
 
 describe("DokumentEditor", () => {
@@ -231,7 +233,7 @@ describe("DokumentEditor", () => {
 
     await screen.findByText("Min overskrift");
     await waitFor(() => {
-      expect(screen.queryByText("Dokumentliste")).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
       expect(
         screen.queryByRole("separator", { name: "Endre bredde mellom editor og sidepanel" }),
       ).toBeNull();
@@ -262,7 +264,7 @@ describe("DokumentEditor", () => {
     renderEditor();
 
     await screen.findByText("Min overskrift");
-    await waitFor(() => expect(screen.queryByText("Dokumentliste")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const utløser = screen
       .getAllByRole("button", { name: /^Mer$/ })
       .find((knapp) => knapp.getAttribute("aria-haspopup") === "dialog");
@@ -277,6 +279,42 @@ describe("DokumentEditor", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Mer" })).toBeNull());
     expect(document.activeElement).toBe(utløser);
+  });
+
+  it("åpner ikke kommentarskuffen igjen etter lukking når startpanelet er kommentarer", async () => {
+    settSkjermbredde(false);
+    renderEditor({ startSidepanel: "kommentarer" });
+
+    const dialog = (await screen.findByRole("dialog", { name: "Mer" })) as HTMLDialogElement;
+    act(() => dialog.close());
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Mer" })).toBeNull());
+    // Gi eventuelle effekter en sjanse til å åpne skuffen på nytt.
+    await act(async () => {});
+    expect(screen.queryByRole("dialog", { name: "Mer" })).toBeNull();
+  });
+
+  it("lukker sidepanelskuffen ved navigasjon til kommentarankeret på smal skjerm", async () => {
+    settSkjermbredde(false);
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
+    renderEditor({
+      startInnhold: [
+        { type: "h2", children: [{ text: "Min overskrift" }] },
+        { type: "p", children: [{ text: "Brødtekst med et viktig poeng." }] },
+      ],
+      kommentarliste: lagListe(),
+      startSidepanel: "kommentarer",
+    });
+
+    await screen.findByRole("dialog", { name: "Mer" });
+    fireEvent.click(await screen.findByRole("button", { name: "Gå til stedet i dokumentet" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Mer" })).toBeNull());
+    expect(scrollIntoView).toHaveBeenCalled();
   });
 
   it("beholder sidepanelet og skillelinjen inline på bred skjerm", async () => {

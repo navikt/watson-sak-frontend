@@ -142,6 +142,10 @@ export function DokumentEditor({
   const [sidepanelskuffÅpen, settSidepanelskuffÅpen] = useState(false);
   const sidepanelskuffFokusRef = useRef<HTMLElement | null>(null);
   const sidepanelskuffVarÅpen = useRef(false);
+  // Leses via ref slik at åpning/lukking ikke gir velgSidepanel ny identitet
+  // og trigger startpanel-effekten på nytt.
+  const sidepanelskuffÅpenRef = useRef(sidepanelskuffÅpen);
+  sidepanelskuffÅpenRef.current = sidepanelskuffÅpen;
   const erForhåndsvisningAktiv = aktivtSidepanel === "forhåndsvisning";
   const flateRef = useRef<HTMLDivElement>(null);
   const arkRef = useRef<HTMLDivElement>(null);
@@ -179,13 +183,13 @@ export function DokumentEditor({
     (valg: SidepanelValg) => {
       settAktivtSidepanel(valg);
       if (!erBredSkjerm) {
-        if (!sidepanelskuffÅpen && document.activeElement instanceof HTMLElement) {
+        if (!sidepanelskuffÅpenRef.current && document.activeElement instanceof HTMLElement) {
           sidepanelskuffFokusRef.current = document.activeElement;
         }
         settSidepanelskuffÅpen(true);
       }
     },
-    [erBredSkjerm, sidepanelskuffÅpen],
+    [erBredSkjerm],
   );
 
   const åpneSidepanelskuff = useCallback(() => {
@@ -508,7 +512,11 @@ export function DokumentEditor({
           onStartGenereltUtkast={() => forankring.startGenereltUtkast("panel")}
           onAvbrytUtkast={forankring.avbrytUtkast}
           onVelgTraad={forankring.velgTraad}
-          onGåTilAnker={forankring.gåTilAnker}
+          onGåTilAnker={(...args: Parameters<typeof forankring.gåTilAnker>) => {
+            // Skuffen dekker dokumentet på smale skjermer, så lukk den før navigasjon.
+            if (!erBredSkjerm) settSidepanelskuffÅpen(false);
+            return forankring.gåTilAnker(...args);
+          }}
         />
       }
       forhåndsvisningInnhold={erForhåndsvisningAktiv ? renderForhåndsvisning?.() : undefined}
