@@ -6,21 +6,9 @@ import { DokumentTre } from "./DokumentTre";
 import { SakFilområde } from "./SakFilområde";
 import type { DokumentNode, FilResponse } from "./typer";
 
-const featureflagg = vi.hoisted(() => ({ pdfForhandsvisning: true }));
-vi.mock("react-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("react-router")>();
-  return {
-    ...actual,
-    useRouteLoaderData: () => ({
-      featureFlagg: { "watson-sak-pdf-forhandsvisning": featureflagg.pdfForhandsvisning },
-    }),
-  };
-});
-
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  featureflagg.pdfForhandsvisning = true;
   Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
 });
 
@@ -143,21 +131,6 @@ describe("SakFilområde", () => {
       await vi.advanceTimersByTimeAsync(10_000);
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("slår av PDF-statuspollingen når flagget er av", async () => {
-    vi.useFakeTimers();
-    featureflagg.pdfForhandsvisning = false;
-    const ventendeFil: FilResponse = { ...mockFiler[0], pdfStatus: "VENTER" };
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-    renderOmråde({ dokumenter: [], filer: [ventendeFil], sakId: "ABC-123", steg: "UTREDNING" });
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(10_000);
-    });
-
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it.each(["500-status", "nettverksfeil"])(
