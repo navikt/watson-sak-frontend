@@ -37,7 +37,7 @@ import { useCallback, useContext, useRef, useState, createContext } from "react"
 import { useEditorState } from "platejs/react";
 import type { VariabelId } from "./variabler/variabel-typer";
 import { STANDARD_VARIABLER } from "./variabler/variabel-typer";
-import { SidepanelMeny } from "./DokumentSidepanel";
+import { SidepanelMeny, SidepanelSkuffKnapp } from "./DokumentSidepanel";
 import type { SidepanelValg } from "./DokumentSidepanel";
 import {
   LeggTilKolonneIkon,
@@ -127,6 +127,9 @@ export function Verktøylinje({
   onFormater,
   aktivtSidepanel,
   onVelgSidepanel,
+  erBredSkjerm,
+  sidepanelskuffÅpen,
+  onÅpneSidepanel,
   antallKommentarer,
   lasterOppBilde,
   onÅpneBildeModal,
@@ -135,6 +138,9 @@ export function Verktøylinje({
   onFormater: (etikett: string) => void;
   aktivtSidepanel: SidepanelValg;
   onVelgSidepanel: (valg: SidepanelValg) => void;
+  erBredSkjerm: boolean;
+  sidepanelskuffÅpen: boolean;
+  onÅpneSidepanel: () => void;
   antallKommentarer: number;
   lasterOppBilde: boolean;
   onÅpneBildeModal: () => void;
@@ -386,11 +392,21 @@ export function Verktøylinje({
               </ActionMenu>
             </HStack>
 
-            <SidepanelMeny
-              aktivt={aktivtSidepanel}
-              onVelg={onVelgSidepanel}
-              antallKommentarer={antallKommentarer}
-            />
+            <HStack gap="space-4" align="center">
+              {erBredSkjerm ? (
+                <SidepanelMeny
+                  aktivt={aktivtSidepanel}
+                  onVelg={onVelgSidepanel}
+                  antallKommentarer={antallKommentarer}
+                />
+              ) : (
+                <SidepanelSkuffKnapp
+                  åpen={sidepanelskuffÅpen}
+                  onClick={onÅpneSidepanel}
+                  antallKommentarer={antallKommentarer}
+                />
+              )}
+            </HStack>
           </HStack>
         </SettAktivEtikettContext.Provider>
       </AktivEtikettContext.Provider>

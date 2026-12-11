@@ -8,6 +8,7 @@ import { useFilterParam } from "~/filtre/useFilterParam";
 import { BackendUtilgjengeligMelding } from "~/komponenter/BackendUtilgjengeligMelding";
 import { Nøkkeltallkort } from "~/komponenter/Nøkkeltallkort";
 import { MiljøtilpassetTittel } from "~/layout/MiljøtilpassetTittel";
+import { ResponsivtSidepanel } from "~/layout/ResponsivtSidepanel";
 import { RouteConfig } from "~/routeConfig";
 import { TildelSaksbehandlerModal } from "~/saker/handlinger/TildelSaksbehandlerModal";
 import { mapFordelingSakTilSakslisteRad } from "~/saker/saksliste/adaptere";
@@ -192,8 +193,8 @@ export function UfordelteSakerInnhold({
           <BackendUtilgjengeligMelding />
         ) : (
           <>
-            <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_18rem] xl:items-start">
-              <div className="min-w-0">
+            <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:gap-8">
+              <div className="order-last min-w-0 flex-1 xl:order-first">
                 <AntallTreffEtikett antall={paginering.totalAntall} />
                 {paginering.totalAntall === 0 ? (
                   <LocalAlert status="announcement">
@@ -266,66 +267,75 @@ export function UfordelteSakerInnhold({
                 )}
               </div>
 
-              <Filterpanel>
-                <ChipsFiltergruppe
-                  tittel="Steg"
-                  alternativer={UFORDELTE_STEG.map((s) => ({
-                    verdi: s,
-                    etikett: formaterSteg(s),
-                  }))}
-                  valgteVerdier={stegFilter.valgteVerdier}
-                  onToggle={(verdi) => {
-                    sporHendelse("filter brukt", { filtergruppe: "steg", side: "fordeling" });
-                    stegFilter.toggle(verdi);
-                  }}
-                  size="small"
-                />
-                {filtervalg.kategorier.length > 0 && (
+              <ResponsivtSidepanel
+                tittel="Filtrer saker"
+                knappetekst="Filtre"
+                antallAktive={aktiveFiltreVerdier.length}
+                role="group"
+                aria-label="Filtrer saker"
+                className="xl:w-72 xl:shrink-0"
+              >
+                <Filterpanel>
                   <ChipsFiltergruppe
-                    tittel="Kategori"
-                    alternativer={filtervalg.kategorier}
-                    valgteVerdier={kategoriFilter.valgteVerdier}
+                    tittel="Steg"
+                    alternativer={UFORDELTE_STEG.map((s) => ({
+                      verdi: s,
+                      etikett: formaterSteg(s),
+                    }))}
+                    valgteVerdier={stegFilter.valgteVerdier}
                     onToggle={(verdi) => {
-                      sporHendelse("filter brukt", {
-                        filtergruppe: "kategori",
-                        side: "fordeling",
-                      });
-                      kategoriFilter.toggle(verdi);
+                      sporHendelse("filter brukt", { filtergruppe: "steg", side: "fordeling" });
+                      stegFilter.toggle(verdi);
                     }}
                     size="small"
                   />
-                )}
-                {filtervalg.misbrukstyper.length > 0 && (
-                  <ChipsFiltergruppe
-                    tittel="Misbrukstype"
-                    alternativer={filtervalg.misbrukstyper}
-                    valgteVerdier={misbrukstypeFilter.valgteVerdier}
-                    onToggle={(verdi) => {
-                      sporHendelse("filter brukt", {
-                        filtergruppe: "misbrukstype",
-                        side: "fordeling",
-                      });
-                      misbrukstypeFilter.toggle(verdi);
-                    }}
-                    size="small"
-                  />
-                )}
-                {filtervalg.merkinger.length > 0 && (
-                  <ChipsFiltergruppe
-                    tittel="Merking"
-                    alternativer={filtervalg.merkinger}
-                    valgteVerdier={merkingFilter.valgteVerdier}
-                    onToggle={(verdi) => {
-                      sporHendelse("filter brukt", {
-                        filtergruppe: "merking",
-                        side: "fordeling",
-                      });
-                      merkingFilter.toggle(verdi);
-                    }}
-                    size="small"
-                  />
-                )}
-              </Filterpanel>
+                  {filtervalg.kategorier.length > 0 && (
+                    <ChipsFiltergruppe
+                      tittel="Kategori"
+                      alternativer={filtervalg.kategorier}
+                      valgteVerdier={kategoriFilter.valgteVerdier}
+                      onToggle={(verdi) => {
+                        sporHendelse("filter brukt", {
+                          filtergruppe: "kategori",
+                          side: "fordeling",
+                        });
+                        kategoriFilter.toggle(verdi);
+                      }}
+                      size="small"
+                    />
+                  )}
+                  {filtervalg.misbrukstyper.length > 0 && (
+                    <ChipsFiltergruppe
+                      tittel="Misbrukstype"
+                      alternativer={filtervalg.misbrukstyper}
+                      valgteVerdier={misbrukstypeFilter.valgteVerdier}
+                      onToggle={(verdi) => {
+                        sporHendelse("filter brukt", {
+                          filtergruppe: "misbrukstype",
+                          side: "fordeling",
+                        });
+                        misbrukstypeFilter.toggle(verdi);
+                      }}
+                      size="small"
+                    />
+                  )}
+                  {filtervalg.merkinger.length > 0 && (
+                    <ChipsFiltergruppe
+                      tittel="Merking"
+                      alternativer={filtervalg.merkinger}
+                      valgteVerdier={merkingFilter.valgteVerdier}
+                      onToggle={(verdi) => {
+                        sporHendelse("filter brukt", {
+                          filtergruppe: "merking",
+                          side: "fordeling",
+                        });
+                        merkingFilter.toggle(verdi);
+                      }}
+                      size="small"
+                    />
+                  )}
+                </Filterpanel>
+              </ResponsivtSidepanel>
             </div>
             {!erLesebruker && (
               <TildelSaksbehandlerModal
