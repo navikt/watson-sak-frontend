@@ -16,7 +16,7 @@ type ResponsivtSidepanelProps = {
 
 const XL_BREDDE = 1280;
 const SIDEPANELSKUFF_CLASSNAME =
-  "!fixed !inset-y-0 !right-0 !left-auto !m-0 !flex !h-dvh !max-h-none !w-[min(100vw,24rem)] !max-w-full !transform-none !flex-col !rounded-none";
+  "!fixed !inset-y-0 !right-0 !left-auto !m-0 open:!flex !h-dvh !max-h-none !w-[min(100vw,24rem)] !max-w-full !transform-none !flex-col !rounded-none";
 
 export function useErMinst(breakpoint: number) {
   const [erMinst, setErMinst] = useState(true);
