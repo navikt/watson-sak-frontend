@@ -145,11 +145,38 @@ describe("FilTre", () => {
     expect(screen.getByLabelText("Åpne screenshot.png")).toBeDefined();
   });
 
+  it("skjuler handlinger når PDF-forhåndsvisning er av og brukeren ikke kan endre", async () => {
+    await renderSeksjon({
+      filer: [mockFiler[0]],
+      dokumenter: [{ ...mockDokumenter[0], mappe: null }],
+      sakId: "SAK-1",
+      redigerbar: false,
+      kanEndreMapper: false,
+      kanEndreFiler: false,
+      visPdfForhandsvisning: false,
+    });
+
+    expect(screen.queryByRole("button", { name: "Handlinger for anmeldelse.pdf" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Handlinger for Saksframlegg" })).toBeNull();
+  });
+
   it("viser nedlastingsmeny selv om brukeren ikke kan endre filer eller mapper", async () => {
-    await renderSeksjon({ filer: mockFiler, sakId: "SAK-1", kanEndreFiler: false });
+    await renderSeksjon({
+      filer: mockFiler,
+      dokumenter: [{ ...mockDokumenter[0], mappe: null }],
+      sakId: "SAK-1",
+      redigerbar: false,
+      kanEndreMapper: false,
+      kanEndreFiler: false,
+      visPdfForhandsvisning: true,
+    });
     fireEvent.click(screen.getByRole("button", { name: "Handlinger for anmeldelse.pdf" }));
     expect(await screen.findByRole("menuitem", { name: "Last ned som PDF" })).toBeDefined();
     expect(screen.queryByRole("menuitem", { name: "Slett" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Handlinger for anmeldelse.pdf" }));
+    fireEvent.click(screen.getByRole("button", { name: "Handlinger for Saksframlegg" }));
+    expect(await screen.findByRole("menuitem", { name: "Last ned som PDF" })).toBeDefined();
   });
 
   it("skjuler PDF-valg og åpner originalen når PDF-forhåndsvisning er av", async () => {

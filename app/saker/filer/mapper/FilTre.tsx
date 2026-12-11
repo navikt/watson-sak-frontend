@@ -313,7 +313,7 @@ export function FilTre({
       ":docId",
       dokument.id,
     );
-    const harMeny = true;
+    const harMeny = visPdfForhandsvisning || kanEndreFiler || redigerbar;
     return (
       <FilerRad
         key={`dokument:${dokument.id}`}
@@ -366,7 +366,7 @@ export function FilTre({
 
   function renderFil(fil: FilResponse, mappe: Slippmål) {
     const element = { type: "fil", id: fil.id, navn: fil.filnavn, mappe } as const;
-    const harMeny = true;
+    const harMeny = visPdfForhandsvisning || kanEndreMapper || kanEndreFiler;
     const lastNedOriginalUrl = `${RouteConfig.API.SAK_FIL.replace(":sakId", sakId).replace(":filId", fil.id)}?nedlasting=true`;
     const lastNedSomPdfUrl = `${RouteConfig.API.SAK_FIL_PDF.replace(":sakId", sakId).replace(":filId", fil.id)}?nedlasting=true`;
     const harOriginalPdf = fil.contentType === "application/pdf";
