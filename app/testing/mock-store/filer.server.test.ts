@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { required } from "~/testing/required";
 import {
   arkiverFil,
   hentFilerForSak,
   hentFilInnhold,
+  hentPdfInnhold,
   leggTilFil,
   opprettArkivertFilFraDokument,
   omdøpFil,
@@ -32,6 +33,10 @@ describe("mock-store filer", () => {
   beforeEach(() => {
     resetDefaultSession();
     tømFilInnholdslager();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("markerer en fil som arkivert med saksbehandler og journalpost", () => {
@@ -106,6 +111,69 @@ describe("mock-store filer", () => {
     expect(await respons.text()).toBe("bildebytes");
   });
 
+  it("setter PDF-status ved opplasting etter filtype", () => {
+    const dokument = leggTilFil(
+      state(),
+      sakId,
+      new File(["dokument"], "rapport.docx", {
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      }),
+      "Ola Nordmann",
+    );
+    const pdf = lastOppPdf("rapport.pdf");
+
+    expect(dokument.pdfStatus).toBe("VENTER");
+    expect(pdf.pdfStatus).toBe("IKKE_AKTUELL");
+  });
+
+  it("fullfører PDF-konvertering etter tre sekunder", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-03-07T10:00:00Z"));
+    const dokument = leggTilFil(
+      state(),
+      sakId,
+      new File(["dokument"], "rapport.docx", {
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      }),
+      "Ola Nordmann",
+    );
+
+    expect(hentFilerForSak(state(), sakId).find((fil) => fil.id === dokument.id)?.pdfStatus).toBe(
+      "VENTER",
+    );
+    vi.advanceTimersByTime(2_999);
+    expect(hentFilerForSak(state(), sakId).find((fil) => fil.id === dokument.id)?.pdfStatus).toBe(
+      "VENTER",
+    );
+    vi.advanceTimersByTime(1);
+    expect(hentFilerForSak(state(), sakId).find((fil) => fil.id === dokument.id)?.pdfStatus).toBe(
+      "KLAR",
+    );
+
+    resetDefaultSession();
+    expect(hentFilerForSak(state(), sakId).some((fil) => fil.id === dokument.id)).toBe(false);
+  });
+
+  it("returnerer en PDF og markerer nylig generert innhold som klart", async () => {
+    const fil = required(
+      hentFilerForSak(state(), sakId).find((kandidat) => kandidat.pdfStatus === "IKKE_GENERERT"),
+    );
+
+    const respons = hentPdfInnhold(state(), sakId, fil.id);
+
+    expect(respons.status).toBe(200);
+    expect(respons.headers.get("Content-Type")).toBe("application/pdf");
+    expect(respons.headers.get("Content-Disposition")).toContain("inline;");
+    expect(await respons.text()).toContain("%PDF-1.4");
+    expect(fil.pdfStatus).toBe("KLAR");
+
+    resetDefaultSession();
+    expect(
+      required(hentFilerForSak(state(), sakId).find((kandidat) => kandidat.id === fil.id))
+        .pdfStatus,
+    ).toBe("IKKE_GENERERT");
+  });
+
   it("gir en placeholder for seedede bilder uten innhold", async () => {
     const seedetBilde = required(
       hentFilerForSak(state(), sakId).find((f) => f.contentType === "image/png"),
@@ -113,8 +181,40 @@ describe("mock-store filer", () => {
 
     const respons = await hentFilInnhold(state(), sakId, seedetBilde.id);
 
-    expect(respons.headers.get("Content-Type")).toBe("image/svg+xml");
-    expect(await respons.text()).toContain("<svg");
+    expect(respons.headers.get("Content-Type")).toBe("image/png");
+    const png = new Uint8Array(await respons.arrayBuffer());
+    expect(Array.from(png.slice(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+
+    const lesUInt32 = (offset: number) =>
+      ((png[offset] << 24) | (png[offset + 1] << 16) | (png[offset + 2] << 8) | png[offset + 3]) >>>
+      0;
+    const crc32 = (bytes: Uint8Array) => {
+      let crc = 0xffffffff;
+      for (const byte of bytes) {
+        crc ^= byte;
+        for (let bit = 0; bit < 8; bit++) {
+          crc = (crc >>> 1) ^ ((crc & 1) === 1 ? 0xedb88320 : 0);
+        }
+      }
+      return (crc ^ 0xffffffff) >>> 0;
+    };
+
+    let offset = 8;
+    let chunkCount = 0;
+    while (offset < png.length) {
+      const lengde = lesUInt32(offset);
+      const typeOgData = png.slice(offset + 4, offset + 8 + lengde);
+      expect(crc32(typeOgData)).toBe(lesUInt32(offset + 8 + lengde));
+      if (chunkCount === 0) {
+        expect(String.fromCharCode(...typeOgData.slice(0, 4))).toBe("IHDR");
+        expect(lesUInt32(offset + 8)).toBe(1);
+        expect(lesUInt32(offset + 12)).toBe(1);
+      }
+      offset += 12 + lengde;
+      chunkCount++;
+    }
+    expect(offset).toBe(png.length);
+    expect(chunkCount).toBeGreaterThan(0);
   });
 
   it("lagrer ikke innholdet for filer over størrelsesgrensen", async () => {
@@ -125,7 +225,7 @@ describe("mock-store filer", () => {
 
     const respons = await hentFilInnhold(state(), sakId, fil.id);
 
-    expect(respons.headers.get("Content-Type")).toBe("image/svg+xml");
+    expect(respons.headers.get("Content-Type")).toBe("image/png");
   });
 
   it("fjerner innholdet når filen slettes", async () => {

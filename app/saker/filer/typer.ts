@@ -11,6 +11,8 @@ export type DokumentReferanse = {
   tittel: string;
 };
 
+type PdfStatus = "IKKE_AKTUELL" | "VENTER" | "KLAR" | "FEILET" | "IKKE_STOTTET" | "IKKE_GENERERT";
+
 /** Metadata for en opplastet fil tilknyttet en kontrollsak. */
 export type FilResponse = {
   id: string;
@@ -19,6 +21,7 @@ export type FilResponse = {
   contentType: string;
   opprettetAv: string;
   opprettet: string;
+  pdfStatus: PdfStatus;
   /** Dokumentene (om noen) der filen er satt inn som bilde. Tom liste betyr at filen ikke er i bruk. */
   bruktIDokumenter: DokumentReferanse[];
   /** Tidspunkt filen ble arkivert (inkludert i en journalpost). Undefined/null betyr at filen ikke er arkivert. */

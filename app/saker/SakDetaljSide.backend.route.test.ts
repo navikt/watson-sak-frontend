@@ -1488,9 +1488,14 @@ describe("opprett oppgave med valgfri dokumenttilknytning — backend-sti", () =
 
   afterEach(() => vi.clearAllMocks());
 
-  it.each([undefined, "", "jp-1"])(
-    "sender journalpostId %s til API-klienten",
-    async (journalpostId) => {
+  it.each([
+    { journalpostId: undefined, gjelderverdi: "ab0356" },
+    { journalpostId: "", gjelderverdi: undefined },
+    { journalpostId: "jp-1", gjelderverdi: "ab0356" },
+    { journalpostId: "jp-1", gjelderverdi: "" },
+  ])(
+    "sender valgfrie felt til API-klienten: journalpostId=$journalpostId, gjelderverdi=$gjelderverdi",
+    async ({ journalpostId, gjelderverdi }) => {
       const formData = new FormData();
       for (const [navn, verdi] of Object.entries({
         handling: "opprett_oppgave",
@@ -1500,10 +1505,10 @@ describe("opprett oppgave med valgfri dokumenttilknytning — backend-sti", () =
         frist: "2026-12-01",
         beskrivelse: "Følg opp",
         oppgavetype: "VURD_HENV",
-        gjelderverdi: "ab0356",
       }))
         formData.set(navn, verdi);
       if (journalpostId !== undefined) formData.set("journalpostId", journalpostId);
+      if (gjelderverdi !== undefined) formData.set("gjelderverdi", gjelderverdi);
       const { action } = await import("./SakDetaljSide.server");
 
       const resultat = await action({
@@ -1522,7 +1527,7 @@ describe("opprett oppgave med valgfri dokumenttilknytning — backend-sti", () =
         "Følg opp",
         "VURD_HENV",
         journalpostId || undefined,
-        "ab0356",
+        gjelderverdi || undefined,
       );
     },
   );

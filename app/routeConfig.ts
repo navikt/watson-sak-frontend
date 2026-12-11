@@ -34,6 +34,7 @@ export const RouteConfig = {
     SAK_DOKUMENT_KOMMENTARER: "/api/saker/:sakId/dokumenter/:docId/kommentarer",
     SAK_FILER: "/api/saker/:sakId/filer",
     SAK_FIL: "/api/saker/:sakId/filer/:filId",
+    SAK_FIL_PDF: "/api/saker/:sakId/filer/:filId/pdf",
     SAK_MAPPER: "/api/saker/:sakId/mapper",
     SAK_ARKIV_JOURNALPOSTER: "/api/saker/:sakId/arkiv/journalposter",
     OPPGAVEKODEVERK: "/api/kodeverk/oppgave/:tema",

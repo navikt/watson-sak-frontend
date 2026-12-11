@@ -18,7 +18,7 @@ import {
   Tooltip,
 } from "@navikt/ds-react";
 import { useCallback, useId, useMemo, useRef, useState } from "react";
-import { Link as RouterLink } from "react-router";
+import { Link as RouterLink, useNavigate } from "react-router";
 import { sporHendelse } from "~/analytics/analytics";
 import { Innsendingsfeil } from "~/feilhåndtering/Innsendingsfeil";
 import { INNSENDINGSFEIL } from "~/feilhåndtering/feilmeldinger";
@@ -28,7 +28,7 @@ import { formaterStorrelse } from "~/utils/number-utils";
 import { SlettDokumentModal } from "../dokument/SlettDokumentModal";
 import { useDokumentSletting } from "../dokument/useDokumentSletting";
 import { DokumentIkon } from "../dokument-ikon";
-import { DokumentPdfKnapp, useFilSletting } from "../element-handlinger";
+import { DokumentPdfKnapp, DokumentPdfNedlasting, useFilSletting } from "../element-handlinger";
 import { filTypeIkon, filTypeTekst } from "../fil-type-utils";
 import { formaterDato, ÅpneFilKnapp } from "../fil-visning-utils";
 import { FilerRad } from "../FilerRad";
@@ -58,6 +58,13 @@ type ÅpenModal =
 
 function antallFilerTekst(antall: number) {
   return antall === 1 ? "1 fil" : `${antall} filer`;
+}
+
+function lastNedFil(url: string) {
+  const lenke = document.createElement("a");
+  lenke.href = url;
+  lenke.download = "";
+  lenke.click();
 }
 
 interface FilTreProps {
@@ -105,12 +112,14 @@ export function FilTre({
   tekniskFeilSvar,
 }: FilTreProps) {
   const tre = useMemo(() => byggFilTre(mapper, dokumenter, filer), [mapper, dokumenter, filer]);
+  const navigate = useNavigate();
   const alleMapper = useMemo(() => flatMappeliste(tre).map((mappe) => mappe.sti), [tre]);
   const [åpneMapper, settÅpneMapper] = useState<Set<string>>(() => new Set());
   const [rotÅpen, settRotÅpen] = useState(true);
   const [modal, settModal] = useState<ÅpenModal>(null);
   const treRef = useRef<HTMLDivElement>(null);
   const [statusmelding, settStatusmelding] = useState("");
+  const [pdfNedlastingFeil, settPdfNedlastingFeil] = useState<string | null>(null);
   const settÅpen = useCallback((sti: string, åpen: boolean) => {
     settÅpneMapper((forrige) => {
       if (forrige.has(sti) === åpen) return forrige;
@@ -301,7 +310,6 @@ export function FilTre({
       ":docId",
       dokument.id,
     );
-    const harMeny = kanEndreFiler || redigerbar;
     return (
       <FilerRad
         key={`dokument:${dokument.id}`}
@@ -313,27 +321,33 @@ export function FilTre({
           </Link>
         }
         metadata={`Redigerbart · Opprettet i Watson Sak · Sist endret ${formaterDokumentdato(dokument.endretDato)}`}
-        liProps={radProps(element, mappe, harMeny)}
+        liProps={radProps(element, mappe, true)}
         handlinger={
           <HStack gap="space-1" align="center" wrap={false}>
             <DokumentPdfKnapp dokument={dokument} sakId={sakId} />
-            {harMeny && (
-              <Elementmeny
-                label={`Handlinger for ${tittel}`}
-                {...menyProps(`dokument:${dokument.id}`)}
-              >
-                {flyttValg(element)}
-                {redigerbar && (
-                  <ActionMenu.Item
-                    variant="danger"
-                    icon={<TrashIcon />}
-                    onSelect={() => sletting.start(dokument)}
-                  >
-                    Slett
-                  </ActionMenu.Item>
-                )}
-              </Elementmeny>
-            )}
+            <Elementmeny
+              label={`Handlinger for ${tittel}`}
+              {...menyProps(`dokument:${dokument.id}`)}
+            >
+              <DokumentPdfNedlasting
+                dokument={dokument}
+                sakId={sakId}
+                onFeil={settPdfNedlastingFeil}
+              />
+              <ActionMenu.Item onSelect={() => navigate(dokumentUrl)}>
+                Rediger i Watson Sak
+              </ActionMenu.Item>
+              {flyttValg(element)}
+              {redigerbar && (
+                <ActionMenu.Item
+                  variant="danger"
+                  icon={<TrashIcon />}
+                  onSelect={() => sletting.start(dokument)}
+                >
+                  Slett
+                </ActionMenu.Item>
+              )}
+            </Elementmeny>
           </HStack>
         }
       />
@@ -342,7 +356,10 @@ export function FilTre({
 
   function renderFil(fil: FilResponse, mappe: Slippmål) {
     const element = { type: "fil", id: fil.id, navn: fil.filnavn, mappe } as const;
-    const harMeny = kanEndreMapper || kanEndreFiler;
+    const lastNedOriginalUrl = `${RouteConfig.API.SAK_FIL.replace(":sakId", sakId).replace(":filId", fil.id)}?nedlasting=true`;
+    const lastNedSomPdfUrl = `${RouteConfig.API.SAK_FIL_PDF.replace(":sakId", sakId).replace(":filId", fil.id)}?nedlasting=true`;
+    const harOriginalPdf = fil.contentType === "application/pdf";
+    const kanLasteNedGenerertPdf = fil.pdfStatus === "KLAR" || fil.pdfStatus === "IKKE_GENERERT";
     return (
       <FilerRad
         key={`fil:${fil.id}`}
@@ -362,35 +379,49 @@ export function FilTre({
           )
         }
         metadata={`Opplastet · ${filTypeTekst(fil.contentType)} · ${formaterStorrelse(fil.storrelse)} · Lastet opp ${formaterDato(fil.opprettet)}`}
-        liProps={radProps(element, mappe, harMeny)}
+        liProps={radProps(element, mappe, true)}
         handlinger={
           <HStack gap="space-1" align="center" wrap={false}>
-            <ÅpneFilKnapp filId={fil.id} filnavn={fil.filnavn} sakId={sakId} />
-            {harMeny && (
-              <Elementmeny label={`Handlinger for ${fil.filnavn}`} {...menyProps(`fil:${fil.id}`)}>
-                {flyttValg(element)}
-                {kanEndreMapper && (
-                  <ActionMenu.Item
-                    icon={<PencilIcon />}
-                    onSelect={() => settModal({ type: "gi-nytt-navn-fil", fil })}
-                  >
-                    Gi nytt navn
+            <ÅpneFilKnapp fil={fil} sakId={sakId} />
+            <Elementmeny label={`Handlinger for ${fil.filnavn}`} {...menyProps(`fil:${fil.id}`)}>
+              {harOriginalPdf ? (
+                <ActionMenu.Item onSelect={() => lastNedFil(lastNedOriginalUrl)}>
+                  Last ned som PDF
+                </ActionMenu.Item>
+              ) : (
+                <>
+                  <ActionMenu.Item onSelect={() => lastNedFil(lastNedOriginalUrl)}>
+                    Last ned original
                   </ActionMenu.Item>
-                )}
-                {kanEndreFiler && (
-                  <>
-                    <ActionMenu.Divider />
-                    <ActionMenu.Item
-                      variant="danger"
-                      icon={<TrashIcon />}
-                      onSelect={() => filsletting.start(fil)}
-                    >
-                      Slett
+                  {kanLasteNedGenerertPdf && (
+                    <ActionMenu.Item onSelect={() => lastNedFil(lastNedSomPdfUrl)}>
+                      Last ned som PDF
                     </ActionMenu.Item>
-                  </>
-                )}
-              </Elementmeny>
-            )}
+                  )}
+                </>
+              )}
+              {flyttValg(element)}
+              {kanEndreMapper && (
+                <ActionMenu.Item
+                  icon={<PencilIcon />}
+                  onSelect={() => settModal({ type: "gi-nytt-navn-fil", fil })}
+                >
+                  Gi nytt navn
+                </ActionMenu.Item>
+              )}
+              {kanEndreFiler && (
+                <>
+                  <ActionMenu.Divider />
+                  <ActionMenu.Item
+                    variant="danger"
+                    icon={<TrashIcon />}
+                    onSelect={() => filsletting.start(fil)}
+                  >
+                    Slett
+                  </ActionMenu.Item>
+                </>
+              )}
+            </Elementmeny>
           </HStack>
         }
       />
@@ -420,6 +451,11 @@ export function FilTre({
       {mappehandling.feil && (
         <Alert variant="error" size="small" className="mb-2">
           {mappehandling.feil}
+        </Alert>
+      )}
+      {pdfNedlastingFeil && (
+        <Alert variant="error" size="small" className="mb-2">
+          {pdfNedlastingFeil}
         </Alert>
       )}
 

@@ -13,6 +13,7 @@ import {
   hentFilInnhold as hentFilInnholdMock,
 } from "./mock-data-filer.server";
 import { filnavnSchema } from "./filnavn-utils";
+import { filtrerFilrespons, skalTvingeNedlasting } from "~/sikkerhet/filnedlasting.server";
 
 /**
  * Resource route for én enkelt fil på en sak.
@@ -26,13 +27,14 @@ import { filnavnSchema } from "./filnavn-utils";
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const sakId = parseSakId(params.sakId);
   const filId = parseUuid(params.filId, "filId");
+  const tvingNedlasting = skalTvingeNedlasting(request);
 
   if (!skalBrukeMockdata) {
     const token = await getBackendOboToken(request);
-    return await backendApi.lastNedFil(token, sakId, filId);
+    return await backendApi.lastNedFil(token, sakId, filId, { tvingNedlasting });
   }
 
-  return await hentFilInnholdMock(request, sakId, filId);
+  return filtrerFilrespons(await hentFilInnholdMock(request, sakId, filId), { tvingNedlasting });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {

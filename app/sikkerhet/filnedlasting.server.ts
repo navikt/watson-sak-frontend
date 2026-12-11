@@ -30,9 +30,22 @@ function lagDisposisjon(backendDisposisjon: string | null, kanVisesInline: boole
   return [nyType, ...parametere].join(";");
 }
 
-export function filtrerFilrespons(backendRespons: Response): Response {
+/**
+ * Leser `nedlasting` fra en forespørsel. Bare den eksakte verdien `true` gir nedlasting,
+ * alt annet ignoreres. Parameteren kan bare gjøre visningen strengere (`attachment`), aldri løsere.
+ */
+export function skalTvingeNedlasting(request: Request): boolean {
+  return new URL(request.url).searchParams.get("nedlasting") === "true";
+}
+
+type Filvalg = {
+  /** Tvinger `attachment` uansett type og hva backend sier. */
+  tvingNedlasting?: boolean;
+};
+
+export function filtrerFilrespons(backendRespons: Response, valg: Filvalg = {}): Response {
   const contentType = backendRespons.headers.get("Content-Type") ?? "application/octet-stream";
-  const kanVisesInline = TRYGGE_INLINE_TYPER.has(medietype(contentType));
+  const kanVisesInline = !valg.tvingNedlasting && TRYGGE_INLINE_TYPER.has(medietype(contentType));
 
   const headers = new Headers({
     "Content-Type": contentType,
@@ -43,6 +56,9 @@ export function filtrerFilrespons(backendRespons: Response): Response {
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "sandbox",
     "Cache-Control": "no-store",
+    // Hindrer at andre origins bygger inn filen, og at URL-en lekker videre fra lenker i en PDF.
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Referrer-Policy": "no-referrer",
   });
 
   // fetch pakker ut komprimerte svar, så Content-Length stemmer bare uten Content-Encoding

@@ -111,7 +111,7 @@ describe("OpprettOppgaveModal", () => {
     expect(screen.getByLabelText("Prioritet")).toBeDefined();
     expect(screen.getByLabelText("Frist")).toBeDefined();
     expect(screen.getByLabelText("Behandlende enhet")).toBeDefined();
-    expect(screen.getByLabelText("Gjelderverdi")).toBeDefined();
+    expect(screen.getByLabelText("Gjelderverdi (valgfritt)")).toBeDefined();
     expect(screen.getByLabelText("Beskrivelse")).toBeDefined();
     expect(screen.getByRole("radio", { name: "Orienteringsnotat" })).toBeDefined();
   });
@@ -202,7 +202,7 @@ describe("OpprettOppgaveModal", () => {
     };
     await renderMedRouter(<OpprettOppgaveModal {...defaultProps} />);
 
-    expect(screen.queryByLabelText("Gjelderverdi")).toBeNull();
+    expect(screen.queryByLabelText("Gjelderverdi (valgfritt)")).toBeNull();
     fyllUtSkjema({ gjelderverdi: "" });
     fireEvent.click(screen.getByRole("radio", { name: "Orienteringsnotat" }));
     fireEvent.click(screen.getByRole("button", { name: "Lagre" }));
@@ -215,15 +215,19 @@ describe("OpprettOppgaveModal", () => {
     expect(submitMock.mock.calls[0][0].get("gjelderverdi")).toBeFalsy();
   });
 
-  it("krever gjelderverdi når temaet har gjelderverdier", async () => {
+  it("oppretter uten gjelderverdi også når temaet har gjelderverdier", async () => {
     await renderMedRouter(<OpprettOppgaveModal {...defaultProps} />);
 
     fyllUtSkjema({ gjelderverdi: "" });
     fireEvent.click(screen.getByRole("radio", { name: "Orienteringsnotat" }));
     fireEvent.click(screen.getByRole("button", { name: "Lagre" }));
 
-    await waitFor(() => {});
-    expect(screen.queryByText("Du oppretter nå en oppgave:")).toBeNull();
+    expect(await screen.findByText("Du oppretter nå en oppgave:")).toBeDefined();
+    expect(screen.queryByText("Gjelderverdi")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Opprett" }));
+
+    await waitFor(() => expect(submitMock).toHaveBeenCalledTimes(1));
+    expect(submitMock.mock.calls[0][0].get("gjelderverdi")).toBeFalsy();
   });
 
   it("henter kodeverket for temaet saksbehandleren velger", async () => {
