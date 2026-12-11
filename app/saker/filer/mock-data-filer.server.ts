@@ -4,6 +4,7 @@ import {
   arkiverFil as _arkiverFil,
   hentFilerForSak as _hentFilerForSak,
   hentFilInnhold as _hentFilInnhold,
+  hentPdfInnhold as _hentPdfInnhold,
   leggTilFil as _leggTilFil,
   opprettArkivertFilFraDokument as _opprettArkivertFilFraDokument,
   omdøpFil as _omdøpFil,
@@ -16,6 +17,10 @@ export function hentFilerForSak(request: Request, sakId: string): FilResponse[] 
 
 export function hentFilInnhold(request: Request, sakId: string, filId: string): Promise<Response> {
   return _hentFilInnhold(hentMockState(request), sakId, filId);
+}
+
+export function hentPdfInnhold(request: Request, sakId: string, filId: string): Response {
+  return _hentPdfInnhold(hentMockState(request), sakId, filId);
 }
 
 export function leggTilFil(

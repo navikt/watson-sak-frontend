@@ -10,6 +10,7 @@ function fil(id: string, filnavn: string, overstyr: Partial<FilResponse> = {}): 
     contentType: "application/pdf",
     opprettetAv: "Z999999",
     opprettet: "2026-01-01T10:00:00",
+    pdfStatus: "IKKE_AKTUELL",
     bruktIDokumenter: [],
     ...overstyr,
   };

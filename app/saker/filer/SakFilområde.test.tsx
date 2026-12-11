@@ -1,10 +1,28 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRoutesStub, data } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { RouteConfig } from "~/routeConfig";
 import { DokumentTre } from "./DokumentTre";
 import { SakFilområde } from "./SakFilområde";
 import type { DokumentNode, FilResponse } from "./typer";
+
+const featureflagg = vi.hoisted(() => ({ pdfForhandsvisning: true }));
+vi.mock("react-router", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react-router")>();
+  return {
+    ...actual,
+    useRouteLoaderData: () => ({
+      featureFlagg: { "watson-sak-pdf-forhandsvisning": featureflagg.pdfForhandsvisning },
+    }),
+  };
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  featureflagg.pdfForhandsvisning = true;
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+});
 
 const mockDokumenter: DokumentNode[] = [
   {
@@ -35,6 +53,7 @@ const mockFiler: FilResponse[] = [
     contentType: "application/pdf",
     opprettetAv: "Ola Nordmann",
     opprettet: "2026-02-15T10:30:00Z",
+    pdfStatus: "IKKE_AKTUELL",
     bruktIDokumenter: [],
   },
 ];
@@ -98,6 +117,151 @@ function renderTre(
 }
 
 describe("SakFilområde", () => {
+  it("oppdaterer fillisten når PDF-statuspollingen lykkes", async () => {
+    vi.useFakeTimers();
+    const ventendeFil: FilResponse = {
+      ...mockFiler[0],
+      contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      pdfStatus: "VENTER",
+    };
+    const klarFil: FilResponse = { ...ventendeFil, pdfStatus: "KLAR" };
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => [klarFil] });
+    vi.stubGlobal("fetch", fetchMock);
+    renderOmråde({ dokumenter: [], filer: [ventendeFil], sakId: "ABC-123", steg: "UTREDNING" });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(fetchMock).toHaveBeenCalledWith(RouteConfig.API.SAK_FILER.replace(":sakId", "ABC-123"), {
+      headers: { Accept: "application/json" },
+      signal: expect.any(AbortSignal),
+    });
+    fireEvent.click(screen.getByRole("button", { name: `Handlinger for ${ventendeFil.filnavn}` }));
+    expect(screen.getByRole("menuitem", { name: "Last ned som PDF" })).toBeDefined();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("slår av PDF-statuspollingen når flagget er av", async () => {
+    vi.useFakeTimers();
+    featureflagg.pdfForhandsvisning = false;
+    const ventendeFil: FilResponse = { ...mockFiler[0], pdfStatus: "VENTER" };
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    renderOmråde({ dokumenter: [], filer: [ventendeFil], sakId: "ABC-123", steg: "UTREDNING" });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each(["500-status", "nettverksfeil"])(
+    "ignorerer %s og prøver igjen ved neste intervall",
+    async (feil) => {
+      vi.useFakeTimers();
+      const ventendeFil: FilResponse = { ...mockFiler[0], pdfStatus: "VENTER" };
+      const klarFil: FilResponse = { ...ventendeFil, pdfStatus: "KLAR" };
+      const fetchMock = vi
+        .fn()
+        .mockImplementationOnce(
+          feil === "500-status"
+            ? async () => ({ ok: false, json: async () => ({}) })
+            : async () => {
+                throw new Error("Nettverksfeil");
+              },
+        )
+        .mockResolvedValueOnce({ ok: true, json: async () => [klarFil] });
+      vi.stubGlobal("fetch", fetchMock);
+      renderOmråde({ dokumenter: [], filer: [ventendeFil], sakId: "ABC-123", steg: "UTREDNING" });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("heading", { name: "Filer" })).toBeDefined();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      fireEvent.click(
+        screen.getByRole("button", { name: `Handlinger for ${ventendeFil.filnavn}` }),
+      );
+      expect(screen.getByRole("menuitem", { name: "Last ned som PDF" })).toBeDefined();
+    },
+  );
+
+  it("henter ikke fillisten når fanen er skjult", async () => {
+    vi.useFakeTimers();
+    const ventendeFil: FilResponse = { ...mockFiler[0], pdfStatus: "VENTER" };
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    renderOmråde({ dokumenter: [], filer: [ventendeFil], sakId: "ABC-123", steg: "UTREDNING" });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("avbryter henting når komponenten avmonteres", async () => {
+    vi.useFakeTimers();
+    const ventendeFil: FilResponse = { ...mockFiler[0], pdfStatus: "VENTER" };
+    let signal: AbortSignal | undefined;
+    const fetchMock = vi.fn((_url: string, options: RequestInit) => {
+      signal = options.signal as AbortSignal;
+      return new Promise<Response>(() => {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const resultat = renderOmråde({
+      dokumenter: [],
+      filer: [ventendeFil],
+      sakId: "ABC-123",
+      steg: "UTREDNING",
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(signal?.aborted).toBe(false);
+
+    resultat.unmount();
+    expect(signal?.aborted).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("stopper pollingen når ingen PDF-er venter", async () => {
+    vi.useFakeTimers();
+    const ventendeFil: FilResponse = { ...mockFiler[0], pdfStatus: "VENTER" };
+    const klarFil: FilResponse = { ...ventendeFil, pdfStatus: "KLAR" };
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => [klarFil] });
+    vi.stubGlobal("fetch", fetchMock);
+    renderOmråde({ dokumenter: [], filer: [ventendeFil], sakId: "ABC-123", steg: "UTREDNING" });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("viser heading 'Filer' alltid", () => {
     renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123", steg: "UTREDNING" });
     expect(screen.getByRole("heading", { name: "Filer" })).toBeDefined();
@@ -249,7 +413,7 @@ describe("SakFilområde", () => {
     expect(screen.queryByText("Last opp filer")).toBeNull();
   });
 
-  it("tillater filopplasting uten å tillate opprettelse eller endring av dokumenter", () => {
+  it("tillater filopplasting uten å tillate opprettelse eller endring av dokumenter", async () => {
     renderOmråde({
       dokumenter: mockDokumenter,
       filer: [],
@@ -261,8 +425,9 @@ describe("SakFilområde", () => {
 
     expect(screen.queryByText("Opprett dokument")).toBeNull();
     expect(screen.getByText("Last opp filer")).toBeDefined();
-    // Dokumenter kan verken slettes eller flyttes uten endretilgang, så de har ingen meny.
-    expect(screen.queryByRole("button", { name: "Handlinger for Rapport" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Handlinger for Rapport" }));
+    expect(await screen.findByRole("menuitem", { name: "Last ned som PDF" })).toBeDefined();
+    expect(screen.queryByRole("menuitem", { name: "Slett" })).toBeNull();
   });
 
   it("viser modal med tomt dokument og alle malvalg", async () => {
@@ -578,7 +743,7 @@ describe("SakFilområde", () => {
       expect(screen.queryByText("Last opp filer")).toBeNull();
     });
 
-    it("skjuler handlingsmenyen per fil", () => {
+    it("viser nedlastingsmenyen per fil uten endretilgang", () => {
       renderOmråde({
         dokumenter: [],
         filer: mockFiler,
@@ -587,9 +752,11 @@ describe("SakFilområde", () => {
         redigerbar: false,
         kanEndreFiler: false,
       });
-      expect(
-        screen.queryByRole("button", { name: `Handlinger for ${mockFiler[0].filnavn}` }),
-      ).toBeNull();
+      fireEvent.click(
+        screen.getByRole("button", { name: `Handlinger for ${mockFiler[0].filnavn}` }),
+      );
+      expect(screen.getByRole("menuitem", { name: "Last ned som PDF" })).toBeDefined();
+      expect(screen.queryByRole("menuitem", { name: "Slett" })).toBeNull();
     });
   });
 });

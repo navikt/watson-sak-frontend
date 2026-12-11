@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filtrerFilrespons } from "./filnedlasting.server";
+import { filtrerFilrespons, skalTvingeNedlasting } from "./filnedlasting.server";
 
 const backendSvar = (headers: Record<string, string>) =>
   new Response("innhold", { status: 200, headers });
@@ -43,6 +43,56 @@ describe("filtrerFilrespons", () => {
     expect(respons.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(respons.headers.get("Content-Security-Policy")).toBe("sandbox");
     expect(respons.headers.get("Cache-Control")).toBe("no-store");
+    expect(respons.headers.get("Cross-Origin-Resource-Policy")).toBe("same-origin");
+    expect(respons.headers.get("Referrer-Policy")).toBe("no-referrer");
+  });
+
+  describe("tvingNedlasting", () => {
+    it("tvinger attachment for PDF selv om backend sier inline", () => {
+      const respons = filtrerFilrespons(
+        backendSvar({
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `inline; filename="rapport.pdf"`,
+        }),
+        { tvingNedlasting: true },
+      );
+      expect(respons.headers.get("Content-Disposition")).toBe(`attachment; filename="rapport.pdf"`);
+    });
+
+    it("beholder attachment for utrygge typer", () => {
+      const respons = filtrerFilrespons(
+        backendSvar({ "Content-Type": "text/html", "Content-Disposition": "inline" }),
+        { tvingNedlasting: true },
+      );
+      expect(respons.headers.get("Content-Disposition")).toBe("attachment");
+    });
+
+    it("gir attachment når backend ikke sender disposition", () => {
+      const respons = filtrerFilrespons(backendSvar({ "Content-Type": "image/png" }), {
+        tvingNedlasting: true,
+      });
+      expect(respons.headers.get("Content-Disposition")).toBe("attachment");
+    });
+
+    it("beholder inline for trygge typer når valget er false", () => {
+      const respons = filtrerFilrespons(
+        backendSvar({ "Content-Type": "application/pdf", "Content-Disposition": "inline" }),
+        { tvingNedlasting: false },
+      );
+      expect(respons.headers.get("Content-Disposition")).toBe("inline");
+    });
+  });
+
+  describe("skalTvingeNedlasting", () => {
+    it.each([
+      ["?nedlasting=true", true],
+      ["?nedlasting=TRUE", false],
+      ["?nedlasting=1", false],
+      ["?nedlasting=", false],
+      ["", false],
+    ])("%s gir %s", (query, forventet) => {
+      expect(skalTvingeNedlasting(new Request(`http://localhost/api/fil${query}`))).toBe(forventet);
+    });
   });
 
   it("fjerner headere som ikke står på allowlisten", () => {

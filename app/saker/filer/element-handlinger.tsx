@@ -1,5 +1,5 @@
 import { EyeIcon } from "@navikt/aksel-icons";
-import { Button, Loader } from "@navikt/ds-react";
+import { ActionMenu, Button, Loader } from "@navikt/ds-react";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { sporHendelse } from "~/analytics/analytics";
@@ -9,6 +9,12 @@ import { RouteConfig } from "~/routeConfig";
 import { FilIBrukModal } from "./FilIBrukModal";
 import { SlettFilModal } from "./SlettFilModal";
 import type { DokumentNode, DokumentReferanse, FilResponse } from "./typer";
+
+async function hentPdfUrl(url: string) {
+  const respons = await fetch(url, { method: "POST" });
+  if (!respons.ok) throw new Error("Kunne ikke hente PDF");
+  return URL.createObjectURL(await respons.blob());
+}
 
 /** Åpner en PDF-versjon av et redigerbart dokument i en ny fane. */
 export function DokumentPdfKnapp({ dokument, sakId }: { dokument: DokumentNode; sakId: string }) {
@@ -23,9 +29,7 @@ export function DokumentPdfKnapp({ dokument, sakId }: { dokument: DokumentNode; 
     settLaster(true);
     settFeil(false);
     try {
-      const respons = await fetch(url, { method: "POST" });
-      if (!respons.ok) throw new Error("Kunne ikke hente PDF");
-      const pdfUrl = URL.createObjectURL(await respons.blob());
+      const pdfUrl = await hentPdfUrl(url);
       const lenke = document.createElement("a");
       lenke.href = pdfUrl;
       lenke.target = "_blank";
@@ -52,6 +56,39 @@ export function DokumentPdfKnapp({ dokument, sakId }: { dokument: DokumentNode; 
       onClick={() => void åpnePdf()}
     />
   );
+}
+
+/** Menyvalg som laster ned PDF-versjonen av et redigerbart dokument. */
+export function DokumentPdfNedlasting({
+  dokument,
+  sakId,
+  onFeil,
+}: {
+  dokument: DokumentNode;
+  sakId: string;
+  onFeil: (feil: string | null) => void;
+}) {
+  const url = RouteConfig.API.PDF_FORHÅNDSVISNING.replace(":sakId", sakId).replace(
+    ":docId",
+    dokument.id,
+  );
+
+  async function lastNedPdf() {
+    onFeil(null);
+    try {
+      const pdfUrl = await hentPdfUrl(url);
+      const lenke = document.createElement("a");
+      lenke.href = pdfUrl;
+      lenke.download = `${dokument.tittel || "Uten tittel"}.pdf`;
+      lenke.click();
+      window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 1_000);
+      sporHendelse("dokument lastet ned", { format: "pdf" });
+    } catch {
+      onFeil("Vi fikk ikke lastet ned filen. Prøv igjen.");
+    }
+  }
+
+  return <ActionMenu.Item onSelect={() => void lastNedPdf()}>Last ned som PDF</ActionMenu.Item>;
 }
 
 /**

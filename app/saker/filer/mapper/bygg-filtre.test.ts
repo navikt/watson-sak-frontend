@@ -23,6 +23,7 @@ function fil(id: string, filnavn: string, mappe?: string | null): FilResponse {
     contentType: "application/pdf",
     opprettetAv: "Ola",
     opprettet: "2026-01-01T10:00:00Z",
+    pdfStatus: "IKKE_AKTUELL",
     bruktIDokumenter: [],
     mappe,
   };

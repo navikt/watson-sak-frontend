@@ -35,6 +35,7 @@ export default [
   ),
   route(RouteConfig.API.PDF_FORHÅNDSVISNING, "saker/filer/dokument/pdf-forhandsvisning.api.ts"),
   route(RouteConfig.API.SAK_FILER, "saker/filer/filer.api.ts"),
+  route(RouteConfig.API.SAK_FIL_PDF, "saker/filer/fil-pdf.api.ts"),
   route(RouteConfig.API.SAK_FIL, "saker/filer/fil.api.ts"),
   route(RouteConfig.API.SAK_MAPPER, "saker/filer/mapper/mapper.api.ts"),
   route(RouteConfig.API.SAK_ARKIV_JOURNALPOSTER, "saker/arkiv/journalposter.api.ts"),
