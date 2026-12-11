@@ -1,15 +1,14 @@
 import { FilePlusIcon, FolderPlusIcon, NotePencilIcon, UploadIcon } from "@navikt/aksel-icons";
 import { BodyShort, Box, Button, Heading, HStack, Link, Loader, VStack } from "@navikt/ds-react";
 import { useEffect, useRef, useState } from "react";
-import { Link as RouterLink, useFetcher, useRouteLoaderData } from "react-router";
+import { Link as RouterLink, useFetcher } from "react-router";
 import { sporHendelse } from "~/analytics/analytics";
 import { Kort } from "~/komponenter/Kort";
 import type { MalId } from "~/saker/filer/dokument/maler";
 import type { KontrollsakSteg } from "~/saker/types.backend";
 import { RouteConfig } from "~/routeConfig";
-import { FeatureFlagg } from "~/feature-toggling/featureflagg";
 import { formaterDato } from "~/utils/date-utils";
-import { erTekniskFeilSvar, Innsendingsfeil } from "~/feilhåndtering/Innsendingsfeil";
+import { erTekniskFeilSvar } from "~/feilhåndtering/Innsendingsfeil";
 import { TILLATTE_FILTYPER } from "./fil-type-utils";
 import { FilerSeksjonCaption } from "./FilerRad";
 import { flatMappeliste, byggFilTre } from "./mapper/bygg-filtre";
@@ -129,10 +128,6 @@ export function SakFilområde({
   visMigreringsnotatForhandsvisning = false,
   migreringsnotatEksempel = null,
 }: SakFilområdeProps) {
-  const rootData = useRouteLoaderData("root") as
-    | { featureFlagg?: Partial<Record<FeatureFlagg, boolean>> }
-    | undefined;
-  const visPdfForhandsvisning = rootData?.featureFlagg?.[FeatureFlagg.PDF_FORHANDSVISNING] ?? false;
   // Filopplasting eies her, siden «Last opp fil»-knappen ligger i den felles headeren for hele
   // «Filer»-kortet, mens opplastingsstatus (spinner/feilmelding) vises nede i mappetreet.
   const opplastingFetcher = useFetcher<
@@ -143,7 +138,7 @@ export function SakFilområde({
   const lasterOpp = opplastingFetcher.state !== "idle";
   const url = RouteConfig.API.SAK_FILER.replace(":sakId", sakId);
   const [visteFiler, settVisteFiler] = useState(filer);
-  const venterPåPdf = visPdfForhandsvisning && visteFiler.some((fil) => fil.pdfStatus === "VENTER");
+  const venterPåPdf = visteFiler.some((fil) => fil.pdfStatus === "VENTER");
 
   useEffect(() => {
     settVisteFiler(filer);
@@ -328,7 +323,6 @@ export function SakFilområde({
             redigerbar={redigerbar}
             kanEndreMapper={kanLasteOppFiler}
             kanEndreFiler={kanEndreFiler}
-            visPdfForhandsvisning={visPdfForhandsvisning}
             lasterOpp={lasterOpp}
             feilFraServer={feilFraServer}
             tekniskFeilSvar={opplastingFetcher.data}

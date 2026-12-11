@@ -60,13 +60,7 @@ const mockFilAction = vi.fn(async ({ request }: { request: Request }) => {
 });
 let svarFraFilhandling: Record<string, unknown> = { ok: true };
 
-type Valgfrie =
-  | "mapper"
-  | "dokumenter"
-  | "redigerbar"
-  | "kanEndreMapper"
-  | "kanEndreFiler"
-  | "visPdfForhandsvisning";
+type Valgfrie = "mapper" | "dokumenter" | "redigerbar" | "kanEndreMapper" | "kanEndreFiler";
 type TestProps = Omit<Parameters<typeof FilTre>[0], Valgfrie> &
   Partial<Pick<Parameters<typeof FilTre>[0], Valgfrie>>;
 
@@ -81,7 +75,6 @@ async function renderSeksjon({
   redigerbar = false,
   kanEndreMapper = redigerbar,
   kanEndreFiler = redigerbar,
-  visPdfForhandsvisning = true,
   ...props
 }: TestProps) {
   const Stub = createRoutesStub([
@@ -94,7 +87,6 @@ async function renderSeksjon({
           redigerbar={redigerbar}
           kanEndreMapper={kanEndreMapper}
           kanEndreFiler={kanEndreFiler}
-          visPdfForhandsvisning={visPdfForhandsvisning}
           {...props}
         />
       ),
@@ -145,21 +137,6 @@ describe("FilTre", () => {
     expect(screen.getByLabelText("Åpne screenshot.png")).toBeDefined();
   });
 
-  it("skjuler handlinger når PDF-forhåndsvisning er av og brukeren ikke kan endre", async () => {
-    await renderSeksjon({
-      filer: [mockFiler[0]],
-      dokumenter: [{ ...mockDokumenter[0], mappe: null }],
-      sakId: "SAK-1",
-      redigerbar: false,
-      kanEndreMapper: false,
-      kanEndreFiler: false,
-      visPdfForhandsvisning: false,
-    });
-
-    expect(screen.queryByRole("button", { name: "Handlinger for anmeldelse.pdf" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Handlinger for Saksframlegg" })).toBeNull();
-  });
-
   it("viser nedlastingsmeny selv om brukeren ikke kan endre filer eller mapper", async () => {
     await renderSeksjon({
       filer: mockFiler,
@@ -168,7 +145,6 @@ describe("FilTre", () => {
       redigerbar: false,
       kanEndreMapper: false,
       kanEndreFiler: false,
-      visPdfForhandsvisning: true,
     });
     fireEvent.click(screen.getByRole("button", { name: "Handlinger for anmeldelse.pdf" }));
     expect(await screen.findByRole("menuitem", { name: "Last ned som PDF" })).toBeDefined();
@@ -177,29 +153,6 @@ describe("FilTre", () => {
     fireEvent.click(screen.getByRole("button", { name: "Handlinger for anmeldelse.pdf" }));
     fireEvent.click(screen.getByRole("button", { name: "Handlinger for Saksframlegg" }));
     expect(await screen.findByRole("menuitem", { name: "Last ned som PDF" })).toBeDefined();
-  });
-
-  it("skjuler PDF-valg og åpner originalen når PDF-forhåndsvisning er av", async () => {
-    const ventendeFil = { ...mockFiler[1], pdfStatus: "VENTER" as const };
-    await renderSeksjon({
-      filer: [ventendeFil],
-      dokumenter: [{ ...mockDokumenter[0], mappe: null }],
-      sakId: "SAK-1",
-      redigerbar: true,
-      visPdfForhandsvisning: false,
-    });
-
-    expect(screen.getByRole("button", { name: "Åpne screenshot.png" })).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Åpne PDF for Saksframlegg" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Handlinger for screenshot.png" }));
-    expect(screen.queryByRole("menuitem", { name: "Last ned original" })).toBeNull();
-    expect(screen.queryByRole("menuitem", { name: "Last ned som PDF" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Handlinger for Saksframlegg" }));
-    expect(screen.queryByRole("menuitem", { name: "Last ned som PDF" })).toBeNull();
-    expect(screen.queryByRole("menuitem", { name: "Rediger i Watson Sak" })).toBeNull();
-    expect(screen.getByRole("menuitem", { name: "Slett" })).toBeDefined();
   });
 
   it.each([

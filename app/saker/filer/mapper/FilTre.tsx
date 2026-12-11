@@ -81,8 +81,6 @@ interface FilTreProps {
    * Følger retten til å laste opp filer, se `kanLasteOppFiler` i `sakstilgang.ts`.
    */
   kanEndreMapper: boolean;
-  /** Om PDF-forhåndsvisning og de tilhørende menyvalgene er aktivert. */
-  visPdfForhandsvisning: boolean;
   /**
    * Om brukeren kan slette filer og mapper og flytte dokumenter.
    * Krever endretilgang, se `kanEndreSak` i `sakstilgang.ts`.
@@ -109,7 +107,6 @@ export function FilTre({
   redigerbar,
   kanEndreMapper,
   kanEndreFiler,
-  visPdfForhandsvisning,
   lasterOpp = false,
   feilFraServer = null,
   tekniskFeilSvar,
@@ -313,7 +310,6 @@ export function FilTre({
       ":docId",
       dokument.id,
     );
-    const harMeny = visPdfForhandsvisning || kanEndreFiler || redigerbar;
     return (
       <FilerRad
         key={`dokument:${dokument.id}`}
@@ -325,39 +321,33 @@ export function FilTre({
           </Link>
         }
         metadata={`Redigerbart · Opprettet i Watson Sak · Sist endret ${formaterDokumentdato(dokument.endretDato)}`}
-        liProps={radProps(element, mappe, harMeny)}
+        liProps={radProps(element, mappe, true)}
         handlinger={
           <HStack gap="space-1" align="center" wrap={false}>
-            {visPdfForhandsvisning && <DokumentPdfKnapp dokument={dokument} sakId={sakId} />}
-            {harMeny && (
-              <Elementmeny
-                label={`Handlinger for ${tittel}`}
-                {...menyProps(`dokument:${dokument.id}`)}
-              >
-                {visPdfForhandsvisning && (
-                  <>
-                    <DokumentPdfNedlasting
-                      dokument={dokument}
-                      sakId={sakId}
-                      onFeil={settPdfNedlastingFeil}
-                    />
-                    <ActionMenu.Item onSelect={() => navigate(dokumentUrl)}>
-                      Rediger i Watson Sak
-                    </ActionMenu.Item>
-                  </>
-                )}
-                {flyttValg(element)}
-                {redigerbar && (
-                  <ActionMenu.Item
-                    variant="danger"
-                    icon={<TrashIcon />}
-                    onSelect={() => sletting.start(dokument)}
-                  >
-                    Slett
-                  </ActionMenu.Item>
-                )}
-              </Elementmeny>
-            )}
+            <DokumentPdfKnapp dokument={dokument} sakId={sakId} />
+            <Elementmeny
+              label={`Handlinger for ${tittel}`}
+              {...menyProps(`dokument:${dokument.id}`)}
+            >
+              <DokumentPdfNedlasting
+                dokument={dokument}
+                sakId={sakId}
+                onFeil={settPdfNedlastingFeil}
+              />
+              <ActionMenu.Item onSelect={() => navigate(dokumentUrl)}>
+                Rediger i Watson Sak
+              </ActionMenu.Item>
+              {flyttValg(element)}
+              {redigerbar && (
+                <ActionMenu.Item
+                  variant="danger"
+                  icon={<TrashIcon />}
+                  onSelect={() => sletting.start(dokument)}
+                >
+                  Slett
+                </ActionMenu.Item>
+              )}
+            </Elementmeny>
           </HStack>
         }
       />
@@ -366,7 +356,6 @@ export function FilTre({
 
   function renderFil(fil: FilResponse, mappe: Slippmål) {
     const element = { type: "fil", id: fil.id, navn: fil.filnavn, mappe } as const;
-    const harMeny = visPdfForhandsvisning || kanEndreMapper || kanEndreFiler;
     const lastNedOriginalUrl = `${RouteConfig.API.SAK_FIL.replace(":sakId", sakId).replace(":filId", fil.id)}?nedlasting=true`;
     const lastNedSomPdfUrl = `${RouteConfig.API.SAK_FIL_PDF.replace(":sakId", sakId).replace(":filId", fil.id)}?nedlasting=true`;
     const harOriginalPdf = fil.contentType === "application/pdf";
@@ -390,52 +379,49 @@ export function FilTre({
           )
         }
         metadata={`Opplastet · ${filTypeTekst(fil.contentType)} · ${formaterStorrelse(fil.storrelse)} · Lastet opp ${formaterDato(fil.opprettet)}`}
-        liProps={radProps(element, mappe, harMeny)}
+        liProps={radProps(element, mappe, true)}
         handlinger={
           <HStack gap="space-1" align="center" wrap={false}>
-            <ÅpneFilKnapp fil={fil} sakId={sakId} visPdfForhandsvisning={visPdfForhandsvisning} />
-            {harMeny && (
-              <Elementmeny label={`Handlinger for ${fil.filnavn}`} {...menyProps(`fil:${fil.id}`)}>
-                {visPdfForhandsvisning &&
-                  (harOriginalPdf ? (
-                    <ActionMenu.Item onSelect={() => lastNedFil(lastNedOriginalUrl)}>
+            <ÅpneFilKnapp fil={fil} sakId={sakId} />
+            <Elementmeny label={`Handlinger for ${fil.filnavn}`} {...menyProps(`fil:${fil.id}`)}>
+              {harOriginalPdf ? (
+                <ActionMenu.Item onSelect={() => lastNedFil(lastNedOriginalUrl)}>
+                  Last ned som PDF
+                </ActionMenu.Item>
+              ) : (
+                <>
+                  <ActionMenu.Item onSelect={() => lastNedFil(lastNedOriginalUrl)}>
+                    Last ned original
+                  </ActionMenu.Item>
+                  {kanLasteNedGenerertPdf && (
+                    <ActionMenu.Item onSelect={() => lastNedFil(lastNedSomPdfUrl)}>
                       Last ned som PDF
                     </ActionMenu.Item>
-                  ) : (
-                    <>
-                      <ActionMenu.Item onSelect={() => lastNedFil(lastNedOriginalUrl)}>
-                        Last ned original
-                      </ActionMenu.Item>
-                      {kanLasteNedGenerertPdf && (
-                        <ActionMenu.Item onSelect={() => lastNedFil(lastNedSomPdfUrl)}>
-                          Last ned som PDF
-                        </ActionMenu.Item>
-                      )}
-                    </>
-                  ))}
-                {flyttValg(element)}
-                {kanEndreMapper && (
+                  )}
+                </>
+              )}
+              {flyttValg(element)}
+              {kanEndreMapper && (
+                <ActionMenu.Item
+                  icon={<PencilIcon />}
+                  onSelect={() => settModal({ type: "gi-nytt-navn-fil", fil })}
+                >
+                  Gi nytt navn
+                </ActionMenu.Item>
+              )}
+              {kanEndreFiler && (
+                <>
+                  <ActionMenu.Divider />
                   <ActionMenu.Item
-                    icon={<PencilIcon />}
-                    onSelect={() => settModal({ type: "gi-nytt-navn-fil", fil })}
+                    variant="danger"
+                    icon={<TrashIcon />}
+                    onSelect={() => filsletting.start(fil)}
                   >
-                    Gi nytt navn
+                    Slett
                   </ActionMenu.Item>
-                )}
-                {kanEndreFiler && (
-                  <>
-                    <ActionMenu.Divider />
-                    <ActionMenu.Item
-                      variant="danger"
-                      icon={<TrashIcon />}
-                      onSelect={() => filsletting.start(fil)}
-                    >
-                      Slett
-                    </ActionMenu.Item>
-                  </>
-                )}
-              </Elementmeny>
-            )}
+                </>
+              )}
+            </Elementmeny>
           </HStack>
         }
       />

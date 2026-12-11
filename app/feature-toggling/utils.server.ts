@@ -82,9 +82,6 @@ export async function hentAlleFeatureFlagg(
       },
       {} as Record<FeatureFlagg, boolean>,
     );
-  if (env.ENVIRONMENT === "demo") {
-    featureFlagg[FeatureFlagg.PDF_FORHANDSVISNING] = true;
-  }
   return featureFlagg;
 }
 
