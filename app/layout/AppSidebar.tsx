@@ -17,6 +17,8 @@ import { NavLink } from "react-router";
 import { useInnloggetBruker } from "~/auth/innlogget-bruker";
 import { migreringErÅpen } from "~/migrering/miljo";
 import { skalBrukeMockdataForMiljø } from "~/config/backend-config";
+import { FeatureFlagg } from "~/feature-toggling/featureflagg";
+import { useEnkeltFeatureFlagg } from "~/feature-toggling/useFeatureFlagg";
 import { useMiljø } from "~/miljø/useMiljø";
 import { usePreferences } from "~/preferanser/PreferencesContext";
 import { RouteConfig } from "~/routeConfig";
@@ -50,13 +52,14 @@ export function AppSidebar() {
 
   const erKollapset = preferences.sidebarKollapset;
   const miljø = useMiljø();
+  const korrigeringErPå = useEnkeltFeatureFlagg(FeatureFlagg.KORRIGERING);
   const synligeLenker = lenker.filter(
     (lenke) =>
       (!bruker.erLesebruker ||
         (lenke.to !== RouteConfig.REGISTRER_SAK && lenke.to !== RouteConfig.MIGRERING)) &&
       (lenke.to !== RouteConfig.MIGRERING ||
         (miljø && (migreringErÅpen(miljø) || skalBrukeMockdataForMiljø(miljø)))) &&
-      (lenke.to !== RouteConfig.KORRIGERING || bruker.kanKorrigere === true),
+      (lenke.to !== RouteConfig.KORRIGERING || (bruker.kanKorrigere === true && korrigeringErPå)),
   );
 
   const toggleSidebar = () => {

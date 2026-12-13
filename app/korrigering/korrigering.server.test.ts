@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const testState = vi.hoisted(() => ({ skalBrukeMockdata: false }));
+const testState = vi.hoisted(() => ({ skalBrukeMockdata: false, korrigeringFlagg: true }));
 const getBackendOboTokenMock = vi.hoisted(() => vi.fn().mockResolvedValue("token-123"));
 const hentInnloggetBrukerMock = vi.hoisted(() => vi.fn());
 const api = vi.hoisted(() => ({
@@ -15,6 +15,11 @@ vi.mock("~/config/env.server", () => ({
   get skalBrukeMockdata() {
     return testState.skalBrukeMockdata;
   },
+}));
+vi.mock("~/feature-toggling/utils.server", () => ({
+  hentAlleFeatureFlagg: vi.fn(async () => ({
+    "watson-sak-korrigering": testState.korrigeringFlagg,
+  })),
 }));
 vi.mock("./api.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./api.server")>()),
@@ -50,6 +55,7 @@ describe("korrigering loader og action", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     testState.skalBrukeMockdata = false;
+    testState.korrigeringFlagg = true;
     hentInnloggetBrukerMock.mockResolvedValue({ navIdent: "Z999999", kanKorrigere: true });
   });
 
@@ -61,6 +67,20 @@ describe("korrigering loader og action", () => {
       loader({ request: new Request("http://localhost/admin/korrigering") } as never),
     ).rejects.toMatchObject({ init: { status: 403 } });
     expect(api.hentKorrigeringsgrunnlag).not.toHaveBeenCalled();
+  });
+
+  it("gir 404 når feature-flagget er av, også for Holmes-gruppen", async () => {
+    testState.korrigeringFlagg = false;
+    const { loader, action } = await import("./korrigering.server");
+
+    await expect(
+      loader({ request: new Request("http://localhost/admin/korrigering?sakId=42") } as never),
+    ).rejects.toMatchObject({ init: { status: 404 } });
+    await expect(
+      action({ request: skjemapost({ ...gyldigSkjema, handling: "korriger" }) } as never),
+    ).rejects.toMatchObject({ init: { status: 404 } });
+    expect(api.hentKorrigeringsgrunnlag).not.toHaveBeenCalled();
+    expect(api.korriger).not.toHaveBeenCalled();
   });
 
   it("henter grunnlaget for saks-ID-en i adressen", async () => {

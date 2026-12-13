@@ -8,6 +8,10 @@ const state = vi.hoisted(() => ({
   miljø: "local-mock" as Miljø | undefined,
   erLesebruker: false,
   kanKorrigere: false,
+  korrigeringFlagg: true,
+}));
+vi.mock("~/feature-toggling/useFeatureFlagg", () => ({
+  useEnkeltFeatureFlagg: () => state.korrigeringFlagg,
 }));
 vi.mock("~/auth/innlogget-bruker", () => ({
   useInnloggetBruker: () => ({
@@ -66,6 +70,14 @@ describe("Korrigeringslenke i sidebar", () => {
     state.miljø = "prod";
     state.erLesebruker = false;
     state.kanKorrigere = false;
+    state.korrigeringFlagg = true;
+  });
+
+  it("vises ikke når feature-flagget er av", () => {
+    state.kanKorrigere = true;
+    state.korrigeringFlagg = false;
+    visSidebar();
+    expect(screen.queryByRole("link", { name: "Korriger sak" })).toBeNull();
   });
 
   it("vises bare for Holmes-gruppen", () => {

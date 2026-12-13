@@ -4,4 +4,6 @@ export enum FeatureFlagg {
   TILFELDIG_SAK_I_DEV = "watson-sak-tilfeldig-sak-i-dev",
   TILFELDIG_SAK_I_DEMO = "watson-sak-tilfeldig-sak-i-demo",
   LUMI_UNDERSOKELSE = "watson-sak-lumi-undersokelse",
+  /** Korrigering av stegbytter for Team Holmes (TH-226). Samme flagg brukes i watson-admin-api. */
+  KORRIGERING = "watson-sak-korrigering",
 }

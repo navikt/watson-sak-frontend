@@ -2,6 +2,8 @@ import { data } from "react-router";
 import { getBackendOboToken } from "~/auth/access-token";
 import { hentInnloggetBruker } from "~/auth/innlogget-bruker.server";
 import { skalBrukeMockdata } from "~/config/env.server";
+import { FeatureFlagg } from "~/feature-toggling/featureflagg";
+import { hentAlleFeatureFlagg } from "~/feature-toggling/utils.server";
 import { tekniskFeilSvar } from "~/feilhåndtering/teknisk-feil.server";
 import type { Route } from "./+types/KorrigeringSide.route";
 import {
@@ -24,9 +26,13 @@ import {
 
 const SAK_ID = /^\d{1,18}$/;
 
-/** Siden finnes bare for Team Holmes. Backend sjekker tilgangen uansett. */
+/** Siden finnes bare for Team Holmes og når flagget er på. Backend sjekker begge deler uansett. */
 async function krevKorrigeringstilgang(request: Request) {
   const bruker = await hentInnloggetBruker({ request });
+  const featureFlagg = await hentAlleFeatureFlagg(bruker.navIdent);
+  if (!featureFlagg[FeatureFlagg.KORRIGERING]) {
+    throw data("Siden finnes ikke.", { status: 404 });
+  }
   if (!bruker.kanKorrigere) {
     throw data("Du har ikke tilgang til å korrigere saker.", { status: 403 });
   }
