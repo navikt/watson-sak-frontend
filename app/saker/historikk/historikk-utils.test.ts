@@ -714,6 +714,21 @@ describe("nye historikktekster", () => {
     expect(hendelseBeskrivelse(lagret)).toBeNull();
   });
 
+  it("viser korrigering med steg, begrunnelse og hvem som meldte feilen", () => {
+    const hendelse = lagHendelse({
+      hendelsesType: "SAK_STEG_KORRIGERT",
+      korrigertFraSteg: "STRAFFERETTSLIG_VURDERING",
+      steg: "FORVALTNING",
+      korrigeringBegrunnelse: "Flyttet ved en feil",
+      berortSaksbehandlerNavn: "Kari Nordmann",
+    });
+
+    expect(hendelseTittel(hendelse)).toBe("Steg korrigert");
+    expect(hendelseBeskrivelse(hendelse)).toBe(
+      "Fra: Strafferettslig vurdering\nTil: Forvaltning\nBegrunnelse: Flyttet ved en feil\nFeilen ble meldt av: Kari Nordmann",
+    );
+  });
+
   it("viser fra og til når saksbehandler endres", () => {
     const hendelse = lagHendelse({
       hendelsesType: "SAK_OVERFORT",
@@ -1104,5 +1119,25 @@ describe("filhendelser", () => {
 
     expect(screen.getByText("Fil: vedlegg.pdf")).toBeTruthy();
     expect(screen.getByText("Fil: dokument.docx")).toBeTruthy();
+  });
+
+  it("merker hendelser som er korrigert", () => {
+    render(
+      createElement(HistorikkProsessListe, {
+        hendelser: [
+          lagHendelse({
+            hendelseId: "00000000-0000-0000-0000-000000000010",
+            hendelsesType: "SAK_STATUS_ENDRET",
+            steg: "STRAFFERETTSLIG_VURDERING",
+            korrigert: true,
+          }),
+        ],
+        redigerbar: false,
+        onRediger: () => {},
+        onSlett: () => {},
+      }),
+    );
+
+    expect(screen.getByText("Korrigert, telles ikke i statistikken")).toBeTruthy();
   });
 });

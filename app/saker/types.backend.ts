@@ -499,6 +499,11 @@ export const kontrollsakHendelseResponseObjectSchema = z.object({
   tilknyttetJournalpostId: z.string().nullable().optional(),
   /** ISO-dato. Bare satt for MIGRERING_ALLEREDE_FLYTTET når Access hadde en opprettet-dato. */
   opprettetIAccess: z.string().nullable().optional(),
+  /** Hendelsen er korrigert av Team Holmes og telles ikke i statistikken. */
+  korrigert: z.boolean().optional(),
+  /** Bare satt for SAK_STEG_KORRIGERT. Det nye steget står i `steg`. */
+  korrigertFraSteg: kontrollsakStegSchema.nullable().optional(),
+  korrigeringBegrunnelse: z.string().nullable().optional(),
 });
 
 export const kontrollsakHendelseResponseSchema = z.preprocess(

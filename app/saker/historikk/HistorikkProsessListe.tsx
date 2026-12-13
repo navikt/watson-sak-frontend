@@ -1,5 +1,5 @@
 import { PencilIcon, TrashIcon } from "@navikt/aksel-icons";
-import { Button, HStack, Process, VStack } from "@navikt/ds-react";
+import { Button, HStack, Process, Tag, VStack } from "@navikt/ds-react";
 import {
   formaterTidspunkt,
   hendelseBeskrivelse,
@@ -76,6 +76,13 @@ export function HistorikkProsessListe({
                 beskrivelse={beskrivelse}
                 skjulAktør={erMigreringssak && hendelse.hendelsesType === "SAK_OPPRETTET"}
               />
+              {hendelse.korrigert && (
+                <div>
+                  <Tag variant="neutral" size="xsmall">
+                    Korrigert, telles ikke i statistikken
+                  </Tag>
+                </div>
+              )}
               {redigerbar && erManuellHendelse && (
                 <HStack gap="space-2">
                   <Button
