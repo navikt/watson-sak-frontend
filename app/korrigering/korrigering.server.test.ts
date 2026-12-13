@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
 vi.mock("~/auth/access-token", () => ({ getBackendOboToken: getBackendOboTokenMock }));
 vi.mock("~/auth/innlogget-bruker.server", () => ({ hentInnloggetBruker: hentInnloggetBrukerMock }));
 vi.mock("~/config/env.server", () => ({
+  env: { ENVIRONMENT: "dev" },
   get skalBrukeMockdata() {
     return testState.skalBrukeMockdata;
   },
@@ -92,7 +93,19 @@ describe("korrigering loader og action", () => {
     } as never);
 
     expect(api.hentKorrigeringsgrunnlag).toHaveBeenCalledWith("token-123", 42);
-    expect(resultat).toEqual({ sakId: "42", grunnlag, feil: null });
+    expect(resultat).toEqual({ sakId: "42", grunnlag, feil: null, feilId: null });
+  });
+
+  it("viser feil-ID i stedet for feilsiden ved teknisk feil", async () => {
+    api.hentKorrigeringsgrunnlag.mockRejectedValue(new Error("nettverksfeil"));
+    const { loader } = await import("./korrigering.server");
+
+    const resultat = await loader({
+      request: new Request("http://localhost/admin/korrigering?sakId=42"),
+    } as never);
+
+    expect(resultat.grunnlag).toBeNull();
+    expect(resultat.feilId).toMatch(/^[0-9a-f]{8}$/);
   });
 
   it("avviser saks-ID med annet enn siffer uten å kalle backend", async () => {

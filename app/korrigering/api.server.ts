@@ -1,6 +1,7 @@
 import { kastHvisUtlogget } from "~/auth/session-utløpt.server";
 import { BACKEND_API_URL } from "~/config/env.server";
 import { logger } from "~/logging/logging";
+import { BackendFeilException } from "~/saker/api-core.server";
 import {
   korrigeringSchema,
   korrigeringsgrunnlagSchema,
@@ -54,7 +55,8 @@ async function kall<T>(
       return avvisning(response);
     }
     logger.error("Feil fra Watson Admin API ved korrigering", { status: response.status });
-    throw new Error("Kunne ikke korrigere saken.");
+    // Statusen avgjør om tekniskFeilSvar vet at endringen ble rullet tilbake (5xx) eller ikke (502/504).
+    throw new BackendFeilException(response.status, "Kunne ikke korrigere saken.");
   }
   const resultat = schema.safeParse(await response.json());
   if (!resultat.success) {

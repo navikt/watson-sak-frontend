@@ -72,7 +72,11 @@ describe("KorrigeringInnhold", () => {
   });
 
   it("viser forhåndsvisningen og bekreftelsesknappen", () => {
-    const svar: KorrigeringActionData = { type: "forhandsvisning", forhandsvisning };
+    const svar: KorrigeringActionData = {
+      type: "forhandsvisning",
+      forhandsvisning,
+      versjon: 3,
+    };
     vis({ svar });
 
     expect(screen.getByRole("heading", { name: "Dette skjer når du korrigerer" })).toBeDefined();
@@ -81,12 +85,30 @@ describe("KorrigeringInnhold", () => {
   });
 
   it("skjuler bekreftelsen når skjemaet endres etter forhåndsvisningen", () => {
-    const svar: KorrigeringActionData = { type: "forhandsvisning", forhandsvisning };
+    const svar: KorrigeringActionData = {
+      type: "forhandsvisning",
+      forhandsvisning,
+      versjon: 3,
+    };
     vis({ svar });
 
     fireEvent.change(screen.getByLabelText("Begrunnelse"), { target: { value: "endret" } });
 
     expect(screen.queryByRole("button", { name: "Korriger saken" })).toBeNull();
+  });
+
+  it("skjuler bekreftelsen når saken har fått ny versjon siden forhåndsvisningen", () => {
+    const svar: KorrigeringActionData = { type: "forhandsvisning", forhandsvisning, versjon: 2 };
+    vis({ svar });
+
+    expect(screen.queryByRole("button", { name: "Korriger saken" })).toBeNull();
+  });
+
+  it("viser feil-ID når saken ikke kunne hentes", () => {
+    vis({ grunnlag: null, feilId: "abc12345" });
+
+    expect(screen.getByText("Vi fikk ikke hentet saken")).toBeDefined();
+    expect(screen.getByText(/abc12345/)).toBeDefined();
   });
 
   it("viser valideringsfeil ved feltene", () => {

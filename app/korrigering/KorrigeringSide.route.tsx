@@ -6,13 +6,19 @@ import { action, loader } from "./korrigering.server";
 export { action, loader };
 
 export default function KorrigeringSide() {
-  const { sakId, grunnlag, feil } = useLoaderData<typeof loader>();
+  const { sakId, grunnlag, feil, feilId } = useLoaderData<typeof loader>();
   const svar = useActionData<typeof action>();
 
   return (
     <>
       <MiljøtilpassetTittel>Korriger sak – Watson Sak</MiljøtilpassetTittel>
-      <KorrigeringInnhold sakId={sakId} grunnlag={grunnlag} feil={feil} svar={svar} />
+      <KorrigeringInnhold
+        sakId={sakId}
+        grunnlag={grunnlag}
+        feil={feil}
+        feilId={feilId}
+        svar={svar}
+      />
     </>
   );
 }

@@ -99,7 +99,7 @@ export type Korrigeringsskjema = z.infer<typeof korrigeringsskjemaSchema>;
 
 /** Svar fra action-en til skjemaet. */
 export type KorrigeringActionData =
-  | { type: "forhandsvisning"; forhandsvisning: Korrigering }
+  | { type: "forhandsvisning"; forhandsvisning: Korrigering; versjon: number }
   | { type: "korrigert"; korrigering: Korrigering }
   | { type: "valideringsfeil"; feil: Partial<Record<keyof Korrigeringsskjema, string>> }
   | { type: "feil"; melding: string };

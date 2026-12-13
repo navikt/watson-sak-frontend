@@ -14,6 +14,7 @@ import {
 } from "@navikt/ds-react";
 import { useState } from "react";
 import { Form, useNavigation } from "react-router";
+import { Feilmelding } from "~/feilhåndtering/Feilmelding";
 import { Innsendingsfeil } from "~/feilhåndtering/Innsendingsfeil";
 import { INNSENDINGSFEIL } from "~/feilhåndtering/feilmeldinger";
 import { formaterStatus, formaterSteg } from "~/saker/visning";
@@ -40,6 +41,7 @@ type Props = {
   sakId: string | null;
   grunnlag: Korrigeringsgrunnlag | null;
   feil: string | null;
+  feilId?: string | null;
   /** Svaret fra action-en. Kan også være et teknisk feilsvar. */
   svar: KorrigeringActionData | unknown;
 };
@@ -48,7 +50,7 @@ function erSvar(svar: unknown): svar is KorrigeringActionData {
   return !!svar && typeof svar === "object" && "type" in svar;
 }
 
-export function KorrigeringInnhold({ sakId, grunnlag, feil, svar }: Props) {
+export function KorrigeringInnhold({ sakId, grunnlag, feil, feilId, svar }: Props) {
   const navigation = useNavigation();
   const sender = navigation.state === "submitting";
   const actionData = erSvar(svar) ? svar : null;
@@ -83,6 +85,7 @@ export function KorrigeringInnhold({ sakId, grunnlag, feil, svar }: Props) {
       </Form>
 
       {feil && <Alert variant="error">{feil}</Alert>}
+      {feilId && <Feilmelding tittel="Vi fikk ikke hentet saken" feilId={feilId} kanPrøveIgjen />}
 
       {actionData?.type === "korrigert" && (
         <Alert variant="success" role="status">
@@ -94,8 +97,8 @@ export function KorrigeringInnhold({ sakId, grunnlag, feil, svar }: Props) {
 
       {grunnlag && (
         <Saksgrunnlag
-          // Nytt skjema etter hver korrigering, så forhåndsvisningen ikke gjelder en gammel versjon.
-          key={`${grunnlag.sakId}-${grunnlag.versjon}`}
+          // Tomt skjema først etter en bekreftet korrigering. Ved versjonskonflikt beholdes feltene.
+          key={`${grunnlag.sakId}-${actionData?.type === "korrigert" ? actionData.korrigering.korrigeringHendelseId : ""}`}
           grunnlag={grunnlag}
           actionData={actionData}
           svar={svar}
@@ -122,7 +125,9 @@ function Saksgrunnlag({
   const forhandsvisning =
     actionData?.type === "forhandsvisning" &&
     actionData.forhandsvisning.sakId === grunnlag.sakId &&
-    !endretEtterForhandsvisning
+    !endretEtterForhandsvisning &&
+    // Forhåndsvisningen gjelder versjonen den ble laget for. Endres saken, må den lages på nytt.
+    actionData.versjon === grunnlag.versjon
       ? actionData.forhandsvisning
       : null;
 
