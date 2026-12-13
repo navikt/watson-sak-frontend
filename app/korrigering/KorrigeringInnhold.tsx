@@ -54,6 +54,14 @@ export function KorrigeringInnhold({ sakId, grunnlag, feil, feilId, svar }: Prop
   const navigation = useNavigation();
   const sender = navigation.state === "submitting";
   const actionData = erSvar(svar) ? svar : null;
+  // Skjemaet tømmes bare etter en bekreftet korrigering. ID-en huskes, så senere svar fra
+  // forhåndsvisning eller validering ikke endrer nøkkelen og tømmer feltene.
+  const korrigeringId =
+    actionData?.type === "korrigert"
+      ? (actionData.korrigering.korrigeringHendelseId ?? null)
+      : null;
+  const [sisteKorrigeringId, setSisteKorrigeringId] = useState<string | null>(null);
+  if (korrigeringId && korrigeringId !== sisteKorrigeringId) setSisteKorrigeringId(korrigeringId);
 
   return (
     <VStack gap="space-24" className="max-w-3xl py-6">
@@ -98,7 +106,7 @@ export function KorrigeringInnhold({ sakId, grunnlag, feil, feilId, svar }: Prop
       {grunnlag && (
         <Saksgrunnlag
           // Tomt skjema først etter en bekreftet korrigering. Ved versjonskonflikt beholdes feltene.
-          key={`${grunnlag.sakId}-${actionData?.type === "korrigert" ? actionData.korrigering.korrigeringHendelseId : ""}`}
+          key={`${grunnlag.sakId}-${sisteKorrigeringId ?? ""}`}
           grunnlag={grunnlag}
           actionData={actionData}
           svar={svar}

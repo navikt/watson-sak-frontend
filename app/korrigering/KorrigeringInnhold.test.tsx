@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { createRoutesStub } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { KorrigeringInnhold } from "./KorrigeringInnhold";
@@ -133,6 +134,33 @@ describe("KorrigeringInnhold", () => {
 
     expect(screen.getByRole("status").textContent).toContain(
       "Sak 42 er satt tilbake fra strafferettslig vurdering til utredning.",
+    );
+  });
+
+  it("beholder skjemaet når et nytt svar kommer etter en bekreftet korrigering", () => {
+    const korrigert: KorrigeringActionData = {
+      type: "korrigert",
+      korrigering: {
+        ...forhandsvisning,
+        korrigeringHendelseId: "00000000-0000-4000-8000-000000000002",
+      },
+    };
+    let settSvar: (svar: KorrigeringActionData) => void = () => {};
+    function Omslag() {
+      const [svar, setSvar] = useState<KorrigeringActionData>(korrigert);
+      settSvar = setSvar;
+      return <KorrigeringInnhold sakId="42" grunnlag={grunnlag} feil={null} svar={svar} />;
+    }
+    const Stub = createRoutesStub([
+      { path: "/admin/korrigering", action: () => null, Component: Omslag },
+    ]);
+    render(<Stub initialEntries={["/admin/korrigering"]} />);
+
+    fireEvent.change(screen.getByLabelText("Begrunnelse"), { target: { value: "Ny korrigering" } });
+    act(() => settSvar({ type: "forhandsvisning", forhandsvisning, versjon: 3 }));
+
+    expect((screen.getByLabelText("Begrunnelse") as HTMLTextAreaElement).value).toBe(
+      "Ny korrigering",
     );
   });
 });
