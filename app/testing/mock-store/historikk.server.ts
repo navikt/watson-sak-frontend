@@ -34,7 +34,8 @@ type BackendHendelsestype =
   | "FIL_OMDØPT"
   | "FIL_SLETTET"
   | "DOKUMENT_OPPRETTET"
-  | "DOKUMENT_SLETTET";
+  | "DOKUMENT_SLETTET"
+  | "SAK_STEG_KORRIGERT";
 
 function lagId(state: MockState): string {
   return `00000000-0000-4000-8000-${String(state.nesteHistorikkId++).padStart(12, "0")}`;
@@ -390,4 +391,20 @@ function leggTilStatushistorikk(
       );
       return;
   }
+}
+
+/** Korrigering av stegbytter (TH-226). Snapshotet viser saken etter korrigeringen, som i backend. */
+export function leggTilKorrigeringshendelse(
+  state: MockState,
+  sak: KontrollsakResponse,
+  metadata: Pick<
+    SakHendelse,
+    "korrigertFraSteg" | "korrigeringBegrunnelse" | "berortSaksbehandlerNavn" | "opprettetAvNavn"
+  >,
+): SakHendelse {
+  return leggTilBackendHendelse(state, String(sak.id), "SAK_STEG_KORRIGERT", {
+    ...lagSnapshotFraKontrollsak(sak),
+    beskrivelse: null,
+    ...metadata,
+  });
 }

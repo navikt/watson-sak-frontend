@@ -177,10 +177,11 @@ describe("korrigering loader og action", () => {
     });
   });
 
-  it("korrigerer mocksaken i mockmodus uten å kalle backend", async () => {
+  it("korrigerer mocksaken etter historikken i mock-storen uten å kalle backend", async () => {
     testState.skalBrukeMockdata = true;
     const { loader, action } = await import("./korrigering.server");
     const { hentAlleSaker } = await import("~/saker/mock-alle-saker.server");
+    const { hentHistorikk } = await import("~/saker/historikk/mock-data.server");
     const request = new Request("http://localhost/admin/korrigering");
     const sak = hentAlleSaker(request).find((s) => s.steg === "STRAFFERETTSLIG_VURDERING");
     if (!sak) throw new Error("Mockdataene mangler en sak i strafferettslig vurdering");
@@ -188,28 +189,39 @@ describe("korrigering loader og action", () => {
     const før = await loader({
       request: new Request(`http://localhost/admin/korrigering?sakId=${sak.id}`),
     } as never);
-    expect(før.grunnlag?.muligeMalsteg).toEqual(["UTREDNING", "FORVALTNING"]);
+    expect(før.grunnlag?.muligeMalsteg).toEqual(["UTREDNING"]);
 
     const resultat = await action({
       request: skjemapost({
         ...gyldigSkjema,
         sakId: String(sak.id),
         versjon: "0",
-        tilSteg: "FORVALTNING",
+        tilSteg: "UTREDNING",
         handling: "korriger",
       }),
     } as never);
 
     expect(resultat).toMatchObject({
       type: "korrigert",
-      korrigering: { fraSteg: "STRAFFERETTSLIG_VURDERING", tilSteg: "FORVALTNING" },
+      korrigering: { fraSteg: "STRAFFERETTSLIG_VURDERING", tilSteg: "UTREDNING" },
     });
-    expect(sak.steg).toBe("FORVALTNING");
+    expect(sak.steg).toBe("UTREDNING");
+    expect(sak.resultat?.utredning ?? null).toBeNull();
+
+    const historikk = hentHistorikk(request, sak.id);
+    const korrigering = historikk.find((h) => h.hendelsesType === "SAK_STEG_KORRIGERT");
+    expect(korrigering).toMatchObject({
+      korrigertFraSteg: "STRAFFERETTSLIG_VURDERING",
+      steg: "UTREDNING",
+      korrigeringBegrunnelse: "Flyttet ved en feil",
+      berortSaksbehandlerNavn: "Z123456",
+    });
     expect(resultat).toMatchObject({
-      korrigering: {
-        nullstilteResultater: ["FORVALTNINGSRESULTAT", "ENDELIG_UTFALL", "VEDTATT_BELOP"],
-      },
+      korrigering: { korrigeringHendelseId: korrigering?.hendelseId },
     });
+    expect(historikk.filter((h) => h.korrigert).map((h) => h.steg)).toContain(
+      "STRAFFERETTSLIG_VURDERING",
+    );
     expect(getBackendOboTokenMock).not.toHaveBeenCalled();
   });
 });

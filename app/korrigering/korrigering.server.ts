@@ -1,6 +1,6 @@
 import { data } from "react-router";
 import { getBackendOboToken } from "~/auth/access-token";
-import { hentInnloggetBruker } from "~/auth/innlogget-bruker.server";
+import { hentInnloggetBruker, type InnloggetBruker } from "~/auth/innlogget-bruker.server";
 import { skalBrukeMockdata } from "~/config/env.server";
 import { FeatureFlagg } from "~/feature-toggling/featureflagg";
 import { hentAlleFeatureFlagg } from "~/feature-toggling/utils.server";
@@ -31,7 +31,7 @@ import {
 const SAK_ID = /^\d{1,18}$/;
 
 /** Siden finnes bare for Team Holmes og når flagget er på. Backend sjekker begge deler uansett. */
-async function krevKorrigeringstilgang(request: Request) {
+async function krevKorrigeringstilgang(request: Request): Promise<InnloggetBruker> {
   const bruker = await hentInnloggetBruker({ request });
   const featureFlagg = await hentAlleFeatureFlagg(bruker.navIdent);
   if (!featureFlagg[FeatureFlagg.KORRIGERING]) {
@@ -40,6 +40,7 @@ async function krevKorrigeringstilgang(request: Request) {
   if (!bruker.kanKorrigere) {
     throw data("Du har ikke tilgang til å korrigere saker.", { status: 403 });
   }
+  return bruker;
 }
 
 type LoaderData = {
@@ -74,7 +75,7 @@ export async function loader({ request }: Route.LoaderArgs): Promise<LoaderData>
 }
 
 export async function action({ request }: Route.ActionArgs) {
-  await krevKorrigeringstilgang(request);
+  const bruker = await krevKorrigeringstilgang(request);
   const formData = await request.formData();
   const handling = formData.get("handling");
   if (handling !== "forhandsvis" && handling !== "korriger") {
@@ -92,7 +93,7 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   try {
-    const svar = await utfør(request, handling, skjema.data);
+    const svar = await utfør(request, handling, skjema.data, bruker.name);
     const resultat: KorrigeringActionData = erAvvisning(svar)
       ? { type: "feil", melding: svar.melding }
       : handling === "forhandsvis"
@@ -108,11 +109,12 @@ async function utfør(
   request: Request,
   handling: "forhandsvis" | "korriger",
   skjema: Korrigeringsskjema,
+  innloggetNavn: string,
 ) {
   if (skalBrukeMockdata) {
     return handling === "forhandsvis"
       ? forhandsvisMockKorrigering(request, skjema)
-      : mockKorriger(request, skjema);
+      : mockKorriger(request, skjema, innloggetNavn);
   }
   const token = await getBackendOboToken(request);
   return handling === "forhandsvis"
