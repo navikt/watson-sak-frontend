@@ -9,6 +9,7 @@ import {
   InboxDownIcon,
   PersonIcon,
   PlusCircleIcon,
+  WrenchIcon,
 } from "@navikt/aksel-icons";
 import { Tooltip } from "@navikt/ds-react";
 import { useState, type ComponentType } from "react";
@@ -16,6 +17,8 @@ import { NavLink } from "react-router";
 import { useInnloggetBruker } from "~/auth/innlogget-bruker";
 import { migreringErÅpen } from "~/migrering/miljo";
 import { skalBrukeMockdataForMiljø } from "~/config/backend-config";
+import { FeatureFlagg } from "~/feature-toggling/featureflagg";
+import { useEnkeltFeatureFlagg } from "~/feature-toggling/useFeatureFlagg";
 import { useMiljø } from "~/miljø/useMiljø";
 import { usePreferences } from "~/preferanser/PreferencesContext";
 import { RouteConfig } from "~/routeConfig";
@@ -39,6 +42,7 @@ const lenker: Lenke[] = [
   },
   { to: RouteConfig.STATISTIKK, label: "Statistikk", icon: BarChartIcon },
   { to: RouteConfig.MIGRERING, label: "Flytt fra Access", icon: InboxDownIcon },
+  { to: RouteConfig.KORRIGERING, label: "Korriger sak", icon: WrenchIcon },
 ];
 
 export function AppSidebar() {
@@ -48,12 +52,14 @@ export function AppSidebar() {
 
   const erKollapset = preferences.sidebarKollapset;
   const miljø = useMiljø();
+  const korrigeringErPå = useEnkeltFeatureFlagg(FeatureFlagg.KORRIGERING);
   const synligeLenker = lenker.filter(
     (lenke) =>
       (!bruker.erLesebruker ||
         (lenke.to !== RouteConfig.REGISTRER_SAK && lenke.to !== RouteConfig.MIGRERING)) &&
       (lenke.to !== RouteConfig.MIGRERING ||
-        (miljø && (migreringErÅpen(miljø) || skalBrukeMockdataForMiljø(miljø)))),
+        (miljø && (migreringErÅpen(miljø) || skalBrukeMockdataForMiljø(miljø)))) &&
+      (lenke.to !== RouteConfig.KORRIGERING || (bruker.kanKorrigere === true && korrigeringErPå)),
   );
 
   const toggleSidebar = () => {

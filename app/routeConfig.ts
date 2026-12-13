@@ -15,6 +15,7 @@ export const RouteConfig = {
   SØK: "/søk",
   VARSLER: "/varsler",
   STATISTIKK: "/statistikk",
+  KORRIGERING: "/admin/korrigering",
 
   WELL_KNOWN: {
     SECURITY_TXT: "/.well-known/security.txt",

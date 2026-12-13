@@ -4,9 +4,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Miljø } from "~/config/backend-config";
 import { AppSidebar } from "./AppSidebar";
 
-const state = vi.hoisted(() => ({ miljø: "local-mock" as Miljø | undefined, erLesebruker: false }));
+const state = vi.hoisted(() => ({
+  miljø: "local-mock" as Miljø | undefined,
+  erLesebruker: false,
+  kanKorrigere: false,
+  korrigeringFlagg: true,
+}));
+vi.mock("~/feature-toggling/useFeatureFlagg", () => ({
+  useEnkeltFeatureFlagg: () => state.korrigeringFlagg,
+}));
 vi.mock("~/auth/innlogget-bruker", () => ({
-  useInnloggetBruker: () => ({ erLesebruker: state.erLesebruker }),
+  useInnloggetBruker: () => ({
+    erLesebruker: state.erLesebruker,
+    kanKorrigere: state.kanKorrigere,
+  }),
 }));
 vi.mock("~/miljø/useMiljø", () => ({ useMiljø: () => state.miljø }));
 vi.mock("~/preferanser/PreferencesContext", () => ({
@@ -22,6 +33,7 @@ function visSidebar() {
 describe("Migreringslenke i sidebar", () => {
   beforeEach(() => {
     state.erLesebruker = false;
+    state.kanKorrigere = false;
   });
 
   it.each<Miljø>(["local-mock", "prod"])(
@@ -50,5 +62,35 @@ describe("Migreringslenke i sidebar", () => {
     visSidebar();
     expect(screen.queryByRole("link", { name: "Flytt fra Access" })).toBeNull();
     expect(screen.getByRole("link", { name: "Mine saker" })).not.toBeNull();
+  });
+});
+
+describe("Korrigeringslenke i sidebar", () => {
+  beforeEach(() => {
+    state.miljø = "prod";
+    state.erLesebruker = false;
+    state.kanKorrigere = false;
+    state.korrigeringFlagg = true;
+  });
+
+  it("vises ikke når feature-flagget er av", () => {
+    state.kanKorrigere = true;
+    state.korrigeringFlagg = false;
+    visSidebar();
+    expect(screen.queryByRole("link", { name: "Korriger sak" })).toBeNull();
+  });
+
+  it("vises bare for Holmes-gruppen", () => {
+    visSidebar();
+    expect(screen.queryByRole("link", { name: "Korriger sak" })).toBeNull();
+  });
+
+  it.each([false, true])("vises for Holmes-gruppen når erLesebruker er %s", (erLesebruker) => {
+    state.erLesebruker = erLesebruker;
+    state.kanKorrigere = true;
+    visSidebar();
+    expect(screen.getByRole("link", { name: "Korriger sak" }).getAttribute("href")).toBe(
+      "/admin/korrigering",
+    );
   });
 });

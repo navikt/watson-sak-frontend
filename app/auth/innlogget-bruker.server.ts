@@ -14,6 +14,7 @@ export interface InnloggetBruker {
   enhetId: string | null;
   erLeder: boolean;
   erLesebruker?: boolean;
+  kanKorrigere?: boolean;
 }
 
 /**
@@ -40,6 +41,16 @@ const LOKALE_BRUKERPROFILER: Record<string, InnloggetBruker> = {
     enhet: "Analyse",
     enhetId: "by295h",
     erLeder: false,
+  },
+  // Team Holmes med vanlig Watson-tilgang. Kan korrigere stegbytter (TH-226).
+  holmes: {
+    preferredUsername: "bjarte.byrakratsen",
+    name: "Bjarte Byråkratsen",
+    navIdent: "L999999",
+    enhet: "Analyse",
+    enhetId: "by295h",
+    erLeder: false,
+    kanKorrigere: true,
   },
   "leder-analyse": {
     preferredUsername: "stian.sjeferud",
@@ -180,5 +191,6 @@ export async function hentInnloggetBruker({
     enhetId: saksbehandlerInfo.enhetId,
     erLeder: saksbehandlerInfo.erLeder,
     erLesebruker: saksbehandlerInfo.erLesebruker === true,
+    kanKorrigere: saksbehandlerInfo.kanKorrigere === true,
   };
 }

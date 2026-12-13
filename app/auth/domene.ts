@@ -7,6 +7,8 @@ export const SaksbehandlerInfoSchema = z.object({
   enhetId: z.string().nullable(),
   erLeder: z.boolean(),
   erLesebruker: z.boolean(),
+  /** Med i Holmes-gruppen og kan korrigere stegbytter. Eldre backend sender ikke feltet. */
+  kanKorrigere: z.boolean().optional(),
   erOpplaeringsbruker: z.boolean().optional(),
 });
 

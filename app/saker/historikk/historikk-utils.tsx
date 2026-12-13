@@ -393,6 +393,8 @@ export function hendelseTittel(hendelse: SakHendelse, forrigeHendelse?: SakHende
       return "Saken er ferdig flyttet";
     case "MIGRERING_ALLEREDE_FLYTTET":
       return "Koblet til sak i Access";
+    case "SAK_STEG_KORRIGERT":
+      return "Steg korrigert";
     default:
       return hendelse.hendelsesType;
   }
@@ -419,6 +421,18 @@ export function hendelseBeskrivelse(
     return hendelse.opprettetIAccess
       ? `Opprinnelig opprettet i Access ${formaterDato(hendelse.opprettetIAccess)}`
       : null;
+  }
+
+  if (hendelse.hendelsesType === "SAK_STEG_KORRIGERT") {
+    return [
+      hendelse.korrigertFraSteg && `Fra: ${formaterSteg(hendelse.korrigertFraSteg)}`,
+      hendelse.steg && `Til: ${formaterSteg(hendelse.steg)}`,
+      hendelse.korrigeringBegrunnelse && `Begrunnelse: ${hendelse.korrigeringBegrunnelse}`,
+      hendelse.berortSaksbehandlerNavn &&
+        `Feilen ble meldt av: ${hendelse.berortSaksbehandlerNavn}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
   }
 
   if (hendelse.hendelsesType === "SAK_OVERFORT") {
@@ -685,6 +699,8 @@ export function HendelseBullet({ hendelse }: { hendelse: SakHendelse }) {
     case "MIGRERING_FULLFORT":
     case "MIGRERING_ALLEREDE_FLYTTET":
       return <CheckmarkCircleIcon {...iconProps} />;
+    case "SAK_STEG_KORRIGERT":
+      return <ArrowUndoIcon {...iconProps} />;
     default:
       return <ClockIcon {...iconProps} />;
   }
