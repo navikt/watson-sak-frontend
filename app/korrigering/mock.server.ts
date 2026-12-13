@@ -5,6 +5,7 @@ import type {
   Korrigeringsgrunnlag,
   KorrigeringSteg,
   Korrigeringsskjema,
+  Resultatfelt,
 } from "./types";
 
 /**
@@ -21,6 +22,14 @@ const STATUS_VED_STEG: Partial<Record<KorrigeringSteg, Korrigering["nyStatus"]>>
 };
 
 const MOCK_VERSJON = 0;
+
+/** Resultatene i målsteget og stegene etter nullstilles, som i watson-admin-api. */
+const RESULTATFELT_FOR_STEG: Record<(typeof STEGREKKEFØLGE)[number], Resultatfelt[]> = {
+  UTREDNING: ["UTREDNINGSRESULTAT"],
+  FORVALTNING: ["FORVALTNINGSRESULTAT", "ENDELIG_UTFALL", "VEDTATT_BELOP"],
+  STRAFFERETTSLIG_VURDERING: ["STRAFFERETTSLIG_VURDERING", "ENDELIG_UTFALL"],
+  POLITI: ["POLITIRESULTAT"],
+};
 
 function finnSak(request: Request, sakId: number) {
   return hentAlleSaker(request).find((sak) => sak.id === sakId);
@@ -54,6 +63,21 @@ export function hentMockKorrigeringsgrunnlag(
   return sak ? grunnlagFor(sak) : { avvist: true, melding: "Fant ingen sak med denne saks-ID-en." };
 }
 
+/** Mockdataene har ikke resultater, så forhåndsvisningen viser feltene for stegene fra målsteget til gjeldende steg. */
+function nullstilteResultater(
+  tilSteg: KorrigeringSteg,
+  gjeldendeSteg: KorrigeringSteg,
+): Resultatfelt[] {
+  const fra = STEGREKKEFØLGE.indexOf(tilSteg as never);
+  const til =
+    gjeldendeSteg === "AVSLUTTET"
+      ? STEGREKKEFØLGE.length
+      : STEGREKKEFØLGE.indexOf(gjeldendeSteg as never);
+  return [
+    ...new Set(STEGREKKEFØLGE.slice(fra, til).flatMap((steg) => RESULTATFELT_FOR_STEG[steg])),
+  ];
+}
+
 function planlegg(
   request: Request,
   skjema: Korrigeringsskjema,
@@ -79,7 +103,7 @@ function planlegg(
         nyttSteg: grunnlag.steg,
       },
     ],
-    nullstilteResultater: [],
+    nullstilteResultater: nullstilteResultater(skjema.tilSteg, grunnlag.steg),
     korrigeringHendelseId: null,
   };
 }

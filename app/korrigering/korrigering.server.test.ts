@@ -172,6 +172,11 @@ describe("korrigering loader og action", () => {
       korrigering: { fraSteg: "STRAFFERETTSLIG_VURDERING", tilSteg: "FORVALTNING" },
     });
     expect(sak.steg).toBe("FORVALTNING");
+    expect(resultat).toMatchObject({
+      korrigering: {
+        nullstilteResultater: ["FORVALTNINGSRESULTAT", "ENDELIG_UTFALL", "VEDTATT_BELOP"],
+      },
+    });
     expect(getBackendOboTokenMock).not.toHaveBeenCalled();
   });
 });
