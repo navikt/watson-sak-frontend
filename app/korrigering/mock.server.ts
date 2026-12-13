@@ -14,7 +14,8 @@ import type {
 /**
  * Speiler reglene i watson-admin-api (`Stegkorrigering`) mot historikken i mock-storen:
  * saken kan settes tilbake til et steg den har vært i, fra og med utredning. Stegbytter fra og med
- * stegbyttet ut av målsteget merkes som korrigert, og resultatene i målsteget og stegene etter nullstilles.
+ * stegbyttet ut av målsteget merkes som korrigert. Resultatene for målsteget og alle senere steg nullstilles,
+ * også for steg saken ikke har vært innom.
  */
 const STEGREKKEFØLGE = ["UTREDNING", "FORVALTNING", "STRAFFERETTSLIG_VURDERING", "POLITI"] as const;
 type Målsteg = (typeof STEGREKKEFØLGE)[number];
@@ -37,10 +38,30 @@ const STATUS_VED_STEG: Record<Målsteg, Korrigering["nyStatus"]> = {
   POLITI: "VENTER_PA_RESULTAT",
 };
 
-const MOCK_VERSJON = 0;
+const UTDATERT = "Ressursen er endret av en annen bruker. Last inn på nytt og prøv igjen.";
 const IKKE_FUNNET = "Fant ingen sak med denne saks-ID-en.";
 
 type MockSak = ReturnType<typeof hentAlleSaker>[number];
+
+/**
+ * Mock-sakene har ingen versjon. Versjonen regnes ut fra innholdet som korrigeringen avhenger av, så
+ * enhver endring etter forhåndsvisningen gir versjonskonflikt, som i backend.
+ */
+function versjon(request: Request, sak: MockSak): number {
+  const innhold = JSON.stringify([
+    sak.steg,
+    sak.status,
+    sak.resultat ?? null,
+    sak.ytelser.map((ytelse) => ytelse.endeligBelop),
+    hentHistorikk(hentMockState(request), String(sak.id)).map((h) => [
+      h.hendelseId,
+      h.korrigert ?? false,
+    ]),
+  ]);
+  let hash = 0;
+  for (let i = 0; i < innhold.length; i++) hash = (hash * 31 + innhold.charCodeAt(i)) | 0;
+  return hash >>> 0;
+}
 
 function normaliser(steg: SakHendelse["steg"] | MockSak["steg"]): KorrigeringSteg | null {
   if (!steg) return null;
@@ -90,7 +111,7 @@ function grunnlagFor(request: Request, sak: MockSak): Korrigeringsgrunnlag {
     sakId: sak.id,
     steg,
     status: sak.status ?? null,
-    versjon: MOCK_VERSJON,
+    versjon: versjon(request, sak),
     muligeMalsteg: saksperre ? [] : [...new Set(tidligere)],
     sperre: saksperre,
   };
@@ -116,7 +137,10 @@ function nullstilteResultater(sak: MockSak, steg: Set<KorrigeringSteg>): Resulta
   if (steg.has("FORVALTNING") && resultat?.forvaltning) {
     felt.push("FORVALTNINGSRESULTAT");
     if (resultat.forvaltning.endeligUtfall) felt.push("ENDELIG_UTFALL");
-    if (sak.ytelser.some((ytelse) => ytelse.endeligBelop != null)) felt.push("VEDTATT_BELOP");
+  }
+  // Vedtatt beløp ligger på ytelsene og kan finnes uten forvaltningsresultat.
+  if (steg.has("FORVALTNING") && sak.ytelser.some((ytelse) => ytelse.endeligBelop != null)) {
+    felt.push("VEDTATT_BELOP");
   }
   if (steg.has("STRAFFERETTSLIG_VURDERING") && resultat?.strafferettsligVurdering) {
     felt.push("STRAFFERETTSLIG_VURDERING");
@@ -132,6 +156,7 @@ function planlegg(request: Request, skjema: Korrigeringsskjema): Plan | Korriger
   if (!sak) return { avvist: true, melding: IKKE_FUNNET };
   const grunnlag = grunnlagFor(request, sak);
   if (grunnlag.sperre) return { avvist: true, melding: grunnlag.sperre };
+  if (skjema.versjon !== grunnlag.versjon) return { avvist: true, melding: UTDATERT };
   const tilSteg = skjema.tilSteg;
   if (!erMålsteg(tilSteg) || !grunnlag.muligeMalsteg.includes(tilSteg)) {
     return { avvist: true, melding: `Saken kan ikke korrigeres til ${tilSteg}` };
@@ -144,7 +169,9 @@ function planlegg(request: Request, skjema: Korrigeringsskjema): Plan | Korriger
   const korrigerteHendelser = historikk
     .slice(historikk.indexOf(ut))
     .filter((hendelse) => KORRIGERBARE.has(hendelse.hendelsesType));
-  const stegSomNullstilles = new Set(alleInnganger.slice(målIndeks).map((inngang) => inngang.steg));
+  const stegSomNullstilles = new Set<KorrigeringSteg>(
+    STEGREKKEFØLGE.slice(STEGREKKEFØLGE.indexOf(tilSteg)),
+  );
 
   return {
     sak,

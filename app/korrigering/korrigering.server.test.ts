@@ -195,7 +195,7 @@ describe("korrigering loader og action", () => {
       request: skjemapost({
         ...gyldigSkjema,
         sakId: String(sak.id),
-        versjon: "0",
+        versjon: String(før.grunnlag?.versjon),
         tilSteg: "UTREDNING",
         handling: "korriger",
       }),
@@ -223,5 +223,56 @@ describe("korrigering loader og action", () => {
       "STRAFFERETTSLIG_VURDERING",
     );
     expect(getBackendOboTokenMock).not.toHaveBeenCalled();
+  });
+
+  it("avviser utdatert versjon i mockmodus", async () => {
+    testState.skalBrukeMockdata = true;
+    const { loader, action } = await import("./korrigering.server");
+    const grunnlag = (
+      await loader({
+        request: new Request("http://localhost/admin/korrigering?sakId=1025"),
+      } as never)
+    ).grunnlag;
+    if (!grunnlag) throw new Error("Mockdataene mangler sak 1025");
+
+    const resultat = await action({
+      request: skjemapost({
+        ...gyldigSkjema,
+        sakId: "1025",
+        versjon: String(grunnlag.versjon + 1),
+        tilSteg: "UTREDNING",
+        handling: "forhandsvis",
+      }),
+    } as never);
+
+    expect(resultat).toEqual({
+      type: "feil",
+      melding: "Ressursen er endret av en annen bruker. Last inn på nytt og prøv igjen.",
+    });
+  });
+
+  it("nullstiller vedtatt beløp i mockmodus også når saken ikke har vært i forvaltning", async () => {
+    testState.skalBrukeMockdata = true;
+    const { loader, action } = await import("./korrigering.server");
+    const { hentAlleSaker } = await import("~/saker/mock-alle-saker.server");
+    const request = new Request("http://localhost/admin/korrigering?sakId=1025");
+    const grunnlag = (await loader({ request } as never)).grunnlag;
+    if (!grunnlag) throw new Error("Mockdataene mangler sak 1025");
+
+    const resultat = await action({
+      request: skjemapost({
+        ...gyldigSkjema,
+        sakId: "1025",
+        versjon: String(grunnlag.versjon),
+        tilSteg: "UTREDNING",
+        handling: "korriger",
+      }),
+    } as never);
+
+    expect(resultat).toMatchObject({
+      korrigering: { nullstilteResultater: expect.arrayContaining(["VEDTATT_BELOP"]) },
+    });
+    const sak = hentAlleSaker(request).find((s) => s.id === 1025);
+    expect(sak?.ytelser.map((ytelse) => ytelse.endeligBelop)).toEqual([null, null]);
   });
 });
