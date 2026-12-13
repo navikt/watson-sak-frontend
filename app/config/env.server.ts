@@ -36,6 +36,7 @@ const envSchema = z
         "leder-tipsmottak",
         "saksbehandler-vest-1",
         "saksbehandler-vest-2",
+        "holmes",
       ])
       .default("saksbehandler-analyse")
       .describe(

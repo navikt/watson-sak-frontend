@@ -98,6 +98,7 @@ TODO
   - `saksbehandler-øst-1` / `saksbehandler-øst-2` — to ulike saksbehandlere i enhet Øst.
   - `saksbehandler-vest-1` / `saksbehandler-vest-2` — to ulike saksbehandlere i enhet Vest.
   - `saksbehandler-tipsmottak` / `leder-tipsmottak` — saksbehandler og leder i Tipsmottak, en enhet som bare finnes i Watson. Lederen ser bare Tipsmottak i lederoversikten, selv om hen leder andre enheter i NOM. Se README i watson-admin-api.
+  - `holmes` — saksbehandler i Analyse som også er med i Team Holmes og kan korrigere stegbytter under «Korriger sak».
 
   Kombinasjonen gjør det mulig å teste overføring av saker mellom saksbehandlere i samme enhet og på tvers av enheter. Se `watson-developer/README.md` for hvordan du starter med en gitt profil mot en ekte lokal backend (`local-backend`).
 
