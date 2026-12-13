@@ -16,6 +16,7 @@ export default [
     route(RouteConfig.SØK, "søk/SøkSide.route.tsx"),
     route(RouteConfig.VARSLER, "varsler/VarslerSide.route.tsx"),
     route(RouteConfig.STATISTIKK, "statistikk/StatistikkSide.route.tsx"),
+    route(RouteConfig.KORRIGERING, "korrigering/KorrigeringSide.route.tsx"),
   ]),
 
   // API routes

@@ -9,6 +9,7 @@ import {
   InboxDownIcon,
   PersonIcon,
   PlusCircleIcon,
+  WrenchIcon,
 } from "@navikt/aksel-icons";
 import { Tooltip } from "@navikt/ds-react";
 import { useState, type ComponentType } from "react";
@@ -39,6 +40,7 @@ const lenker: Lenke[] = [
   },
   { to: RouteConfig.STATISTIKK, label: "Statistikk", icon: BarChartIcon },
   { to: RouteConfig.MIGRERING, label: "Flytt fra Access", icon: InboxDownIcon },
+  { to: RouteConfig.KORRIGERING, label: "Korriger sak", icon: WrenchIcon },
 ];
 
 export function AppSidebar() {
@@ -53,7 +55,8 @@ export function AppSidebar() {
       (!bruker.erLesebruker ||
         (lenke.to !== RouteConfig.REGISTRER_SAK && lenke.to !== RouteConfig.MIGRERING)) &&
       (lenke.to !== RouteConfig.MIGRERING ||
-        (miljø && (migreringErÅpen(miljø) || skalBrukeMockdataForMiljø(miljø)))),
+        (miljø && (migreringErÅpen(miljø) || skalBrukeMockdataForMiljø(miljø)))) &&
+      (lenke.to !== RouteConfig.KORRIGERING || bruker.kanKorrigere === true),
   );
 
   const toggleSidebar = () => {

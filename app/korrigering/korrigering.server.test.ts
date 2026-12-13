@@ -1,0 +1,177 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const testState = vi.hoisted(() => ({ skalBrukeMockdata: false }));
+const getBackendOboTokenMock = vi.hoisted(() => vi.fn().mockResolvedValue("token-123"));
+const hentInnloggetBrukerMock = vi.hoisted(() => vi.fn());
+const api = vi.hoisted(() => ({
+  hentKorrigeringsgrunnlag: vi.fn(),
+  forhandsvisKorrigering: vi.fn(),
+  korriger: vi.fn(),
+}));
+
+vi.mock("~/auth/access-token", () => ({ getBackendOboToken: getBackendOboTokenMock }));
+vi.mock("~/auth/innlogget-bruker.server", () => ({ hentInnloggetBruker: hentInnloggetBrukerMock }));
+vi.mock("~/config/env.server", () => ({
+  get skalBrukeMockdata() {
+    return testState.skalBrukeMockdata;
+  },
+}));
+vi.mock("./api.server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./api.server")>()),
+  ...api,
+}));
+
+const grunnlag = {
+  sakId: 42,
+  steg: "STRAFFERETTSLIG_VURDERING",
+  status: "AKTIV",
+  versjon: 3,
+  muligeMalsteg: ["UTREDNING", "FORVALTNING"],
+  sperre: null,
+};
+
+function skjemapost(felter: Record<string, string>) {
+  return new Request("http://localhost/admin/korrigering", {
+    method: "POST",
+    body: new URLSearchParams(felter),
+  });
+}
+
+const gyldigSkjema = {
+  sakId: "42",
+  versjon: "3",
+  tilSteg: "FORVALTNING",
+  begrunnelse: " Flyttet ved en feil ",
+  referanse: "Porten 1",
+  meldtAvNavIdent: "z123456",
+};
+
+describe("korrigering loader og action", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    testState.skalBrukeMockdata = false;
+    hentInnloggetBrukerMock.mockResolvedValue({ navIdent: "Z999999", kanKorrigere: true });
+  });
+
+  it("gir 403 til brukere som ikke er med i Holmes-gruppen", async () => {
+    hentInnloggetBrukerMock.mockResolvedValue({ navIdent: "Z999999", kanKorrigere: false });
+    const { loader } = await import("./korrigering.server");
+
+    await expect(
+      loader({ request: new Request("http://localhost/admin/korrigering") } as never),
+    ).rejects.toMatchObject({ init: { status: 403 } });
+    expect(api.hentKorrigeringsgrunnlag).not.toHaveBeenCalled();
+  });
+
+  it("henter grunnlaget for saks-ID-en i adressen", async () => {
+    api.hentKorrigeringsgrunnlag.mockResolvedValue(grunnlag);
+    const { loader } = await import("./korrigering.server");
+
+    const resultat = await loader({
+      request: new Request("http://localhost/admin/korrigering?sakId=42"),
+    } as never);
+
+    expect(api.hentKorrigeringsgrunnlag).toHaveBeenCalledWith("token-123", 42);
+    expect(resultat).toEqual({ sakId: "42", grunnlag, feil: null });
+  });
+
+  it("avviser saks-ID med annet enn siffer uten å kalle backend", async () => {
+    const { loader } = await import("./korrigering.server");
+
+    const resultat = await loader({
+      request: new Request("http://localhost/admin/korrigering?sakId=12345678901a"),
+    } as never);
+
+    expect(resultat.feil).toBe("Saks-ID-en kan bare inneholde siffer.");
+    expect(api.hentKorrigeringsgrunnlag).not.toHaveBeenCalled();
+  });
+
+  it("validerer skjemaet før backend kalles", async () => {
+    const { action } = await import("./korrigering.server");
+
+    const resultat = await action({
+      request: skjemapost({
+        ...gyldigSkjema,
+        handling: "korriger",
+        begrunnelse: " ",
+        meldtAvNavIdent: "123",
+      }),
+    } as never);
+
+    expect(resultat).toEqual({
+      type: "valideringsfeil",
+      feil: {
+        begrunnelse: "Du må skrive en begrunnelse",
+        meldtAvNavIdent: "NAV-identen må være en bokstav og seks siffer, for eksempel Z123456",
+      },
+    });
+    expect(api.korriger).not.toHaveBeenCalled();
+  });
+
+  it("sender trimmet skjema og NAV-ident med store bokstaver ved korrigering", async () => {
+    api.korriger.mockResolvedValue({ sakId: 42 });
+    const { action } = await import("./korrigering.server");
+
+    const resultat = await action({
+      request: skjemapost({ ...gyldigSkjema, handling: "korriger" }),
+    } as never);
+
+    expect(api.korriger).toHaveBeenCalledWith("token-123", {
+      sakId: 42,
+      versjon: 3,
+      tilSteg: "FORVALTNING",
+      begrunnelse: "Flyttet ved en feil",
+      referanse: "Porten 1",
+      meldtAvNavIdent: "Z123456",
+    });
+    expect(resultat).toEqual({ type: "korrigert", korrigering: { sakId: 42 } });
+  });
+
+  it("viser avvisningen fra backend som feilmelding", async () => {
+    api.forhandsvisKorrigering.mockResolvedValue({
+      avvist: true,
+      melding: "Ressursen er endret av en annen bruker. Last inn på nytt og prøv igjen.",
+    });
+    const { action } = await import("./korrigering.server");
+
+    const resultat = await action({
+      request: skjemapost({ ...gyldigSkjema, handling: "forhandsvis" }),
+    } as never);
+
+    expect(resultat).toEqual({
+      type: "feil",
+      melding: "Ressursen er endret av en annen bruker. Last inn på nytt og prøv igjen.",
+    });
+  });
+
+  it("korrigerer mocksaken i mockmodus uten å kalle backend", async () => {
+    testState.skalBrukeMockdata = true;
+    const { loader, action } = await import("./korrigering.server");
+    const { hentAlleSaker } = await import("~/saker/mock-alle-saker.server");
+    const request = new Request("http://localhost/admin/korrigering");
+    const sak = hentAlleSaker(request).find((s) => s.steg === "STRAFFERETTSLIG_VURDERING");
+    if (!sak) throw new Error("Mockdataene mangler en sak i strafferettslig vurdering");
+
+    const før = await loader({
+      request: new Request(`http://localhost/admin/korrigering?sakId=${sak.id}`),
+    } as never);
+    expect(før.grunnlag?.muligeMalsteg).toEqual(["UTREDNING", "FORVALTNING"]);
+
+    const resultat = await action({
+      request: skjemapost({
+        ...gyldigSkjema,
+        sakId: String(sak.id),
+        versjon: "0",
+        tilSteg: "FORVALTNING",
+        handling: "korriger",
+      }),
+    } as never);
+
+    expect(resultat).toMatchObject({
+      type: "korrigert",
+      korrigering: { fraSteg: "STRAFFERETTSLIG_VURDERING", tilSteg: "FORVALTNING" },
+    });
+    expect(sak.steg).toBe("FORVALTNING");
+    expect(getBackendOboTokenMock).not.toHaveBeenCalled();
+  });
+});
