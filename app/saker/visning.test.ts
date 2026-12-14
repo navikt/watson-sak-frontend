@@ -236,6 +236,50 @@ describe("hentSluttresultatDetaljer", () => {
   it("viser ikke detaljer for resultattyper uten tilleggsopplysninger", () => {
     expect(hentSluttresultatDetaljer({ politi: { type: "FRIFINNELSE" } })).toEqual([]);
   });
+
+  it("viser årsak og skjuler tilbakekrevd beløp ved frifinnelse", () => {
+    expect(
+      hentSluttresultatDetaljer({
+        forvaltning: { type: "SAKEN_SKAL_VURDERES_FOR_ANMELDELSE", tilbakekrevdBelop: 12500 },
+        politi: { type: "FRIFINNELSE", begrunnelse: "  Manglende forsett  " },
+      }),
+    ).toEqual([{ etikett: "Årsak", verdi: "Manglende forsett" }]);
+  });
+
+  it("viser ingenting ved frifinnelse uten årsak", () => {
+    expect(
+      hentSluttresultatDetaljer({
+        forvaltning: { type: "SAKEN_SKAL_VURDERES_FOR_ANMELDELSE", tilbakekrevdBelop: 12500 },
+        politi: { type: "FRIFINNELSE", begrunnelse: "   " },
+      }),
+    ).toEqual([]);
+  });
+
+  it("viser politiets begrunnelse som årsak for andre utfall", () => {
+    expect(
+      hentSluttresultatDetaljer({
+        politi: { type: "FORELEGG", belop: 2500, begrunnelse: "Vedtatt forelegg" },
+      }),
+    ).toEqual([
+      { etikett: "Beløp", verdi: "2 500 kr" },
+      { etikett: "Årsak", verdi: "Vedtatt forelegg" },
+    ]);
+  });
+
+  it("viser begrunnelse i egen rad når henleggelsesårsak også finnes", () => {
+    expect(
+      hentSluttresultatDetaljer({
+        politi: {
+          type: "HENLAGT",
+          henleggelsesarsak: "Bevisets stilling",
+          begrunnelse: "Vitne trakk forklaringen",
+        },
+      }),
+    ).toEqual([
+      { etikett: "Årsak", verdi: "Bevisets stilling" },
+      { etikett: "Begrunnelse", verdi: "Vitne trakk forklaringen" },
+    ]);
+  });
   it.each([
     [
       { utredning: { type: "HENLAGT", henleggelsesarsak: "IKKE_KAPASITET" } },

@@ -251,6 +251,11 @@ export function hentSluttresultatDetaljer(
   if (henleggelsesarsak) {
     leggTil("Årsak", formaterHenleggelsesarsak(henleggelsesarsak));
   }
+  // Fritekst fra politiet. Får egen etikett når den kommer i tillegg til en henleggelsesårsak.
+  const politiBegrunnelse = dom?.begrunnelse?.trim();
+  if (politiBegrunnelse) {
+    leggTil(henleggelsesarsak ? "Begrunnelse" : "Årsak", politiBegrunnelse);
+  }
   if (registrerteNotater.length > 0) {
     const notater = (Object.keys(notattypeEtiketter) as Henleggelsesnotattype[])
       .filter((type) => registrerteNotater.some((notat) => notat.notattype === type))
@@ -265,7 +270,8 @@ export function hentSluttresultatDetaljer(
       ? ytelser.reduce((sum, ytelse) => sum + (ytelse.endeligBelop ?? 0), 0)
       : null;
   const tilbakekrevdBelop = resultat?.forvaltning?.tilbakekrevdBelop ?? ytelsesSum;
-  if (tilbakekrevdBelop != null) {
+  // Ved frifinnelse kreves ingenting tilbake, selv om beløp ble registrert i et tidligere steg.
+  if (tilbakekrevdBelop != null && dom?.type !== "FRIFINNELSE") {
     leggTil("Tilbakekrevd beløp", `${formaterBelop(tilbakekrevdBelop)} kr`);
   }
 
