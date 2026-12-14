@@ -430,8 +430,29 @@ describe("SakFilområde", () => {
     expect(
       screen.getByRole("button", { name: "Kontrollrapport – Utland Straffesak" }),
     ).toBeDefined();
-    expect(screen.getAllByRole("button", { name: /^Innhentingsbrev/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Innhentingsbrev (4)" }));
+    expect(screen.getAllByRole("button", { name: /^Innhentingsbrev$/ })).toHaveLength(1);
     expect(screen.getByText("Hente inn opplysninger fra eksterne parter")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Purrebrev (2)" })).toBeDefined();
+  });
+
+  it("filtrerer maler på søk og viser melding når ingen passer", async () => {
+    renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123", steg: "UTREDNING" });
+
+    fireEvent.click(screen.getByText("Opprett dokument"));
+    const søkefelt = await screen.findByRole("searchbox", { name: "Søk etter mal" });
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("");
+
+    fireEvent.change(søkefelt, { target: { value: "purre" } });
+    expect(status.textContent).toBe("2 maler passer med søket");
+    expect(screen.getByRole("button", { name: "Purrebrev nr. 2" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: /^Kontrollrapport/ })).toBeNull();
+
+    fireEvent.change(søkefelt, { target: { value: "klagebrev" } });
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status.textContent).toContain("Ingen maler passer med «klagebrev»");
+    expect(screen.getByText("Blankt dokument")).toBeDefined();
   });
 
   it("viser ikke anmeldelse under utredning", async () => {
@@ -439,6 +460,7 @@ describe("SakFilområde", () => {
 
     fireEvent.click(screen.getByText("Opprett dokument"));
 
+    fireEvent.click(await screen.findByRole("button", { name: "Innhentingsbrev (4)" }));
     await screen.findByRole("button", { name: "Innhentingsbrev" });
     expect(screen.queryByRole("button", { name: "Anmeldelse" })).toBeNull();
   });
@@ -469,6 +491,7 @@ describe("SakFilområde", () => {
     );
 
     fireEvent.click(screen.getByText("Opprett dokument"));
+    fireEvent.click(await screen.findByRole("button", { name: "Innhentingsbrev (4)" }));
     fireEvent.click(await screen.findByRole("button", { name: "Innhentingsbrev" }));
 
     await waitFor(() => expect(mottatt).toHaveLength(1));
