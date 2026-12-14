@@ -114,6 +114,35 @@ export function brevTilBrukerHeader(): Node[] {
   ];
 }
 
+/**
+ * Header for brev til eksterne parter (arbeidsgiver, offentlige etater, bostyrer):
+ * Nav-logo med «Unntatt offentlighet»-merking og referansefelt.
+ */
+export function brevTilEksternHeader(): Node[] {
+  return [
+    tabell(
+      rad(
+        navLogoCelle(),
+        celle({
+          type: "p",
+          justering: "right",
+          bevarLinjeskift: true,
+          children: [
+            { text: "Unntatt offentlighet\n" },
+            { text: "jf. offl. § 13, jf. Nav-loven § 7", italic: true },
+          ],
+        }),
+      ),
+    ),
+    tabell(
+      rad(celle("Dato:"), celle(pMedVariabler(variabel("dagens-dato")))),
+      rad(celle("Deres referanse:"), celle("")),
+      rad(celle("Vår referanse:"), celle(pMedVariabler(variabel("saksnummer")))),
+      rad(celle("Saksbehandler:"), celle(pMedVariabler(variabel("saksbehandler")))),
+    ),
+  ];
+}
+
 /** Hilsen og signatur som avslutter brev fra Nav kontroll. */
 export function signatur(): Node[] {
   return [
