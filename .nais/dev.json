@@ -2,7 +2,11 @@
   "MIN_REPLICAS": 1,
   "MAX_REPLICAS": 1,
   "INGRESS_URLS": ["https://watson-sak.ansatt.dev.nav.no", "https://watson-sak.intern.dev.nav.no"],
-  "CLAIM_GROUPS": ["31c87a57-a338-4e12-87d7-8be2c39e8c53", "994520b2-1925-4142-87ca-447e70df0e1c", "662f873c-f49d-4b0b-b877-9d479fcb2169"],
+  "CLAIM_GROUPS": [
+    "31c87a57-a338-4e12-87d7-8be2c39e8c53",
+    "994520b2-1925-4142-87ca-447e70df0e1c",
+    "662f873c-f49d-4b0b-b877-9d479fcb2169"
+  ],
   "CLUSTER": "dev-gcp",
   "TENANT": "trygdeetaten.no",
   "FARO_URL": "https://telemetry.ekstern.dev.nav.no/collect",
