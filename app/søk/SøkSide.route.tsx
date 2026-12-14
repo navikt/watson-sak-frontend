@@ -1,6 +1,6 @@
 import { FileXMarkIcon, MagnifyingGlassIcon } from "@navikt/aksel-icons";
 import { BodyShort, Box, Button, Heading, HStack, Pagination, Tag, VStack } from "@navikt/ds-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { data, Link, unstable_useRoute, useActionData, useFetcher } from "react-router";
 import { sporHendelse } from "~/analytics/analytics";
 import { Innsendingsfeil } from "~/feilhåndtering/Innsendingsfeil";
@@ -27,6 +27,7 @@ import {
 import { hentValgfriTekst } from "~/utils/form-data";
 import { søkSaker, type SøkeType } from "./søk.server";
 import { HURTIGSØK_INPUT_SELECTOR } from "./sok-navigasjon";
+import { søkAnalytics } from "./søk.analytics";
 import type { Route } from "./+types/SøkSide.route";
 
 export const handle = { bredPageBlock: true };
@@ -224,6 +225,15 @@ function SøkInnhold({
 
   const resultatlisteRef = useRef<HTMLDivElement>(null);
 
+  // Spor antall treff én gang per søk. Komponenten remonteres ved nytt søk, så bla mellom
+  // sidene i samme søk skal ikke spores på nytt.
+  const erResultatSporet = useRef(false);
+  useEffect(() => {
+    if (!resultater || erResultatSporet.current) return;
+    erResultatSporet.current = true;
+    søkAnalytics.resultatVist(søketekst, totalAntall);
+  }, [resultater, søketekst, totalAntall]);
+
   function fokuserHeaderSøkefelt() {
     document.querySelector<HTMLInputElement>(HURTIGSØK_INPUT_SELECTOR)?.focus();
   }
@@ -284,6 +294,7 @@ function SøkInnhold({
                     {...SAKSLISTE_OPPSETT}
                     rader={sorterteResultater.map((sak) => mapKontrollsakTilSakslisteRad(sak))}
                     tomTekst="Ingen saker funnet."
+                    onRadÅpnet={() => søkAnalytics.resultatValgt(søketekst)}
                     tilbake={{ to: RouteConfig.SØK, label: "Søk" }}
                     sortering={{
                       kolonne: sortering.kolonne,

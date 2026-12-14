@@ -340,6 +340,7 @@ export function UfordelteSakerInnhold({
             {!erLesebruker && (
               <TildelSaksbehandlerModal
                 sakId={sakSomTildeles ? String(sakSomTildeles.id) : ""}
+                sakOpprettet={sakSomTildeles?.opprettetDato}
                 saksbehandlere={saksbehandlere}
                 saksbehandlerDetaljer={saksbehandlerDetaljer}
                 submitPath={submitPath}

@@ -5,6 +5,7 @@ import { Alert, BodyShort, Button, Modal, UNSAFE_Combobox, VStack } from "@navik
 import { useFetcher } from "react-router";
 import { z } from "zod";
 import { sporHendelse } from "~/analytics/analytics";
+import { saksalder } from "~/analytics/saksalder";
 import { Innsendingsfeil } from "~/feilhåndtering/Innsendingsfeil";
 import { INNSENDINGSFEIL } from "~/feilhåndtering/feilmeldinger";
 import { useModalInnsending } from "~/saker/handlinger/useModalInnsending";
@@ -18,6 +19,8 @@ const tildelSkjema = z.object({
 
 interface TildelSaksbehandlerModalProps {
   sakId: string;
+  /** Når saken ble opprettet (ISO-dato). Brukes bare til saksalder i analyse. */
+  sakOpprettet?: string;
   saksbehandlere: string[];
   saksbehandlerDetaljer?: KontrollsakSaksbehandler[];
   nåværendeSaksbehandler?: KontrollsakSaksbehandler | null;
@@ -28,6 +31,7 @@ interface TildelSaksbehandlerModalProps {
 
 export function TildelSaksbehandlerModal({
   sakId,
+  sakOpprettet,
   saksbehandlere,
   saksbehandlerDetaljer = [],
   nåværendeSaksbehandler,
@@ -58,7 +62,7 @@ export function TildelSaksbehandlerModal({
       event.preventDefault();
       formData.set("handling", "TILDEL");
       formData.set("sakId", sakId);
-      sporHendelse("fordeling utført");
+      sporHendelse("fordeling utført", { saksalder: saksalder(sakOpprettet) });
       fetcher.submit(formData, { method: "post", action: actionPath });
       innsending.markerSendt();
     },

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Saksliste, type SakslisteRad } from "./Saksliste";
 
 function renderMedRouter(ui: React.ReactNode) {
@@ -154,5 +154,33 @@ describe("Saksliste", () => {
     fireEvent.click(screen.getByText("Ola Nordmann"));
 
     expect(screen.getByText("Sakdetaljer")).toBeDefined();
+  });
+
+  it.each([
+    [
+      "klikk på lenken",
+      (rad: HTMLElement) => fireEvent.click(screen.getByRole("link", { name: "201" })),
+    ],
+    ["klikk på en celle", () => fireEvent.click(screen.getByRole("cell", { name: "Utredning" }))],
+    ["Enter på raden", (rad: HTMLElement) => fireEvent.keyDown(rad, { key: "Enter" })],
+    ["mellomrom på raden", (rad: HTMLElement) => fireEvent.keyDown(rad, { key: " " })],
+  ])("kaller onRadÅpnet nøyaktig én gang ved %s", (_beskrivelse, åpne) => {
+    const onRadÅpnet = vi.fn();
+    const router = createMemoryRouter(
+      [
+        {
+          path: "/",
+          element: <Saksliste rader={rader} tomTekst="Ingen saker." onRadÅpnet={onRadÅpnet} />,
+        },
+        { path: "/saker/:sakId", element: <p>Sakdetaljer</p> },
+      ],
+      { initialEntries: ["/"] },
+    );
+    render(<RouterProvider router={router} />);
+
+    åpne(screen.getByRole("row", { name: /201/ }));
+
+    expect(onRadÅpnet).toHaveBeenCalledTimes(1);
+    expect(onRadÅpnet).toHaveBeenCalledWith(rader[0]);
   });
 });
