@@ -27,11 +27,24 @@ export function AnalyticsTags({ sporingId, sporingScriptUrl }: AnalyticsTagProps
   );
 }
 
+/**
+ * Data som sendes med alle hendelser, for eksempel enheten til den innloggede brukeren.
+ * Settes én gang fra root-layouten. Bruk bare grove, faste verdier her, aldri identer eller navn.
+ */
+let fellesdata: Record<string, string> = {};
+
+/** Setter data som skal følge med alle hendelser. Erstatter tidligere verdier. */
+export function settFellesSporingsdata(data: Record<string, string>) {
+  fellesdata = { ...data };
+}
+
 /** Spor en hendelse til analyseformål
  *
- * Du kan sende med et objekt med relevante data for hendelsen.
+ * Du kan sende med et objekt med relevante data for hendelsen. Felles data, som enhet,
+ * legges til automatisk. Data fra hendelsen vinner hvis samme nøkkel finnes begge steder.
  */
-export function sporHendelse(hendelse: Hendelse, data: Record<string, unknown> = {}) {
+export function sporHendelse(hendelse: Hendelse, hendelsesdata: Record<string, unknown> = {}) {
+  const data = { ...fellesdata, ...hendelsesdata };
   if (process.env.NODE_ENV === "development") {
     if (hendelse.length > 50) {
       logger.warn(
@@ -46,26 +59,29 @@ export function sporHendelse(hendelse: Hendelse, data: Record<string, unknown> =
   }
 }
 
-type Hendelse =
-  | "endre tema"
+export type Hendelse =
   | "side lastet på nytt grunnet ny versjon"
   | "sak opprettet"
   | "sak status endret"
   | "sak satt på vent"
   | "sak gjenopptatt"
+  | "sak steg endret"
+  | "sak resultat lagret"
+  | "saksflyt åpnet"
+  | "saksflyt avbrutt"
+  | "saksflyt lagring feilet"
   | "sak redigert"
   | "fordeling utført"
   | "søk utført"
   | "søk resultat valgt"
+  | "søk resultat vist"
   | "person oppslag"
   | "sak åpnet"
   | "filter brukt"
   | "journalpost opprettet"
   | "oppgave opprettet"
-  | "fil lastet opp"
   | "vedlegg lastet opp"
   | "vedlegg åpnet"
-  | "vedlegg lastet ned"
   | "vedlegg omdøpt"
   | "vedlegg slettet"
   | "mappe opprettet"
@@ -106,15 +122,6 @@ type Hendelse =
   | "opprett sak bekreftet"
   | "opprett sak avbrutt i bekreftelse"
   | "opprett sak skjema nullstilt"
-  | "endre status dialog åpnet"
-  | "endre status saksstatus valgt"
-  | "endre status arbeidsstatus valgt"
-  | "endre status bekreftelse vist"
-  | "endre status avbrutt i bekreftelse"
-  | "endre status lagre klikket"
-  | "endre status lagret"
-  | "endre status lagring feilet"
-  | "endre status dialog avbrutt"
   | "send til annen enhet dialog åpnet"
   | "send til annen enhet bekreftelse vist"
   | "send til annen enhet avbrutt i bekreftelse"
