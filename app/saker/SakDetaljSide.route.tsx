@@ -13,6 +13,8 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isRouteErrorResponse, useLoaderData, useNavigate, useRouteError } from "react-router";
 import { Feilmelding } from "~/feilhåndtering/Feilmelding";
+import { FeatureFlagg } from "~/feature-toggling/featureflagg";
+import { useEnkeltFeatureFlagg } from "~/feature-toggling/useFeatureFlagg";
 import { useInnloggetBruker } from "~/auth/innlogget-bruker";
 import { migreringErÅpen } from "~/migrering/miljo";
 import { MiljøtilpassetTittel } from "~/layout/MiljøtilpassetTittel";
@@ -122,6 +124,7 @@ function SakDetaljSideInnhold() {
   const innloggetBruker = useInnloggetBruker();
   const identHistorikkModal = useDisclosure();
   const miljø = useMiljø();
+  const visNyeInnhentingsmaler = useEnkeltFeatureFlagg(FeatureFlagg.NYE_INNHENTINGSMALER);
   const stegregler = hentStegbaserteSaksregler(sak.steg);
   const erEier = erSakseier(sak, innloggetBruker.navIdent);
   const kanSkrive = !innloggetBruker.erLesebruker;
@@ -315,6 +318,7 @@ function SakDetaljSideInnhold() {
                   kanLasteOppFiler(sak, innloggetBruker) && stegregler.kanLasteOppFiler
                 }
                 kanEndreFiler={kanSkrive && harDirekteTilgang && stegregler.kanLasteOppFiler}
+                visNyeInnhentingsmaler={visNyeInnhentingsmaler}
                 migreringsnotatEksempel={migreringsnotatEksempel}
                 visMigreringsnotatForhandsvisning={Boolean(
                   sak.legacyPid &&
