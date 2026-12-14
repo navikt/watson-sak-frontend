@@ -22,6 +22,7 @@ import {
   type Verdier,
 } from "./saksflyt";
 import { lagStarttilstand, saksflytReducer } from "./saksflytReducer";
+import { lagSendtSaksflyt, saksflytAnalytics, type SendtSaksflyt } from "./saksflyt.analytics";
 import { Avslutningsvarsel } from "./trinn/Avslutningsvarsel";
 import { HenleggUtredningFlyt } from "./trinn/HenleggUtredningFlyt";
 import { MenyTrinn } from "./trinn/MenyTrinn";
@@ -34,6 +35,8 @@ export type SaksflytStart = "meny" | "endre-status";
 
 type SaksflytModalProps = {
   sakId: string;
+  /** Når saken ble opprettet (ISO-dato). Brukes bare til saksalder i analyse. */
+  sakOpprettet?: string;
   tillatteHandlinger: TillatteHandlingerResponse;
   start: SaksflytStart;
   avslutningKreverFerdigFlyttet?: boolean;
@@ -81,6 +84,7 @@ function sekundærknapp(trinn: Trinn, kanGåTilbake: boolean) {
  */
 export function SaksflytModal({
   sakId,
+  sakOpprettet,
   tillatteHandlinger,
   start,
   avslutningKreverFerdigFlyttet = false,
@@ -91,6 +95,8 @@ export function SaksflytModal({
   const fetcher = useFetcher();
   const erSubmitting = fetcher.state !== "idle";
   const venterPåSvar = useRef(false);
+  const sendt = useRef<SendtSaksflyt | null>(null);
+  const erLagret = useRef(false);
   // Teksten i feilmeldingen følger handlingen som faktisk ble sendt.
   const [feiltekster, settFeiltekster] = useState<Innsendingstekster>(INNSENDINGSFEIL.endreSteg);
   const [tilstand, dispatch] = useReducer(
@@ -102,6 +108,12 @@ export function SaksflytModal({
   );
 
   const modalRef = useRef<HTMLDialogElement>(null);
+  const erÅpningSporet = useRef(false);
+  useEffect(() => {
+    if (erÅpningSporet.current) return;
+    erÅpningSporet.current = true;
+    saksflytAnalytics.åpnet(start);
+  }, [start]);
   const aktivtTrinn = tilstand.fase === "trinn" ? tilstand.trinnIndeks : null;
   const aktivHandling = tilstand.fase === "trinn" ? tilstand.handling.id : null;
   // Knappen som ble trykket forsvinner når innholdet byttes. Flytt fokus til overskriften,
@@ -128,8 +140,11 @@ export function SaksflytModal({
       "ok" in fetcher.data &&
       fetcher.data.ok
     ) {
+      erLagret.current = true;
+      if (sendt.current) saksflytAnalytics.lagret(sendt.current, sakOpprettet);
       dispatch({ type: "lagret" });
     } else if (erTekniskFeilSvar(fetcher.data)) {
+      if (sendt.current) saksflytAnalytics.feilet(sendt.current);
       dispatch({ type: "settFeil", feil: {} });
     } else {
       const melding =
@@ -139,12 +154,16 @@ export function SaksflytModal({
         typeof fetcher.data.feil === "string"
           ? fetcher.data.feil
           : lagringsfeil;
+      if (sendt.current) saksflytAnalytics.feilet(sendt.current);
       dispatch({ type: "settFeil", feil: { "": melding } });
     }
-  }, [fetcher.data, fetcher.state]);
+  }, [fetcher.data, fetcher.state, sakOpprettet]);
 
   function lukk() {
     if (erSubmitting) return;
+    if (!erLagret.current) {
+      saksflytAnalytics.avbrutt(start, tilstand.fase === "trinn" ? tilstand.handling.id : null);
+    }
     onClose();
   }
 
@@ -169,6 +188,7 @@ export function SaksflytModal({
       }
     }
     settFeiltekster(teksterForSaksflyt(formData.get("handling")));
+    sendt.current = lagSendtSaksflyt(handling, verdier, tillatteHandlinger.tilstand, innsending);
     venterPåSvar.current = true;
     fetcher.submit(formData, {
       method: "post",
