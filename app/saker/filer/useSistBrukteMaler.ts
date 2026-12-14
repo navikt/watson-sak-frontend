@@ -9,7 +9,9 @@ const MAKS_ANTALL = 3;
 function erGyldig(verdi: unknown): verdi is SistBruktMal {
   if (typeof verdi !== "object" || verdi === null) return false;
   const { malId, erStraffesak } = verdi as Record<string, unknown>;
-  return typeof malId === "string" && malId in MAL_NAVN && typeof erStraffesak === "boolean";
+  return (
+    typeof malId === "string" && Object.hasOwn(MAL_NAVN, malId) && typeof erStraffesak === "boolean"
+  );
 }
 
 function les(): SistBruktMal[] {

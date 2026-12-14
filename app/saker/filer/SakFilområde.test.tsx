@@ -457,6 +457,7 @@ describe("SakFilområde", () => {
 
     fireEvent.click(screen.getByText("Opprett dokument"));
 
+    fireEvent.click(await screen.findByRole("button", { name: "Innhentingsbrev (4)" }));
     await screen.findByRole("button", { name: "Innhentingsbrev" });
     expect(screen.queryByRole("button", { name: "Anmeldelse" })).toBeNull();
   });
@@ -487,6 +488,7 @@ describe("SakFilområde", () => {
     );
 
     fireEvent.click(screen.getByText("Opprett dokument"));
+    fireEvent.click(await screen.findByRole("button", { name: "Innhentingsbrev (4)" }));
     fireEvent.click(await screen.findByRole("button", { name: "Innhentingsbrev" }));
 
     await waitFor(() => expect(mottatt).toHaveLength(1));

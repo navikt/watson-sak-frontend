@@ -44,3 +44,14 @@ describe("useSistBrukteMaler", () => {
     expect(result.current.sistBrukte).toEqual([]);
   });
 });
+
+describe("useSistBrukteMaler med arvede nøkler", () => {
+  it("ignorerer mal-ID-er som bare finnes på prototypen", () => {
+    window.localStorage.setItem(
+      "watson:sist-brukte-maler",
+      JSON.stringify([{ malId: "toString", erStraffesak: false }]),
+    );
+    const { result } = renderHook(() => useSistBrukteMaler());
+    expect(result.current.sistBrukte).toEqual([]);
+  });
+});
