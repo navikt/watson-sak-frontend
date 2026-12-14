@@ -395,6 +395,7 @@ function SakDetaljSideInnhold() {
       {tillatteHandlinger && visSaksflytModal && (
         <SaksflytModal
           sakId={String(sak.id)}
+          sakOpprettet={sak.opprettet}
           tillatteHandlinger={tillatteHandlinger}
           start="meny"
           avslutningKreverFerdigFlyttet={avslutningKreverFerdigFlyttet}

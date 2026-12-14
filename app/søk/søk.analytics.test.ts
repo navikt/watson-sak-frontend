@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { klassifiserSøk, søkAnalytics } from "./søk.analytics";
+import { klassifiserSøk, søkAnalytics, treffintervall } from "./søk.analytics";
 
 const sporHendelse = vi.hoisted(() => vi.fn());
 
@@ -92,5 +92,28 @@ describe("søk-analytics", () => {
 
     const argumenter = JSON.stringify(sporHendelse.mock.calls);
     for (const [søketekst] of søk) expect(argumenter).not.toContain(søketekst);
+  });
+
+  it.each([
+    [0, "0"],
+    [1, "1"],
+    [2, "2-10"],
+    [10, "2-10"],
+    [11, "11+"],
+  ])("gir treffintervall for %i treff", (antall, forventet) => {
+    expect(treffintervall(antall)).toBe(forventet);
+  });
+
+  it("sporer resultater med intervall og klassifisering, aldri søketekst", () => {
+    søkAnalytics.resultatVist("12345678901", 0);
+    søkAnalytics.resultatValgt("Ola Nordmann");
+
+    expect(sporHendelse.mock.calls).toEqual([
+      ["søk resultat vist", { klassifisering: "Fødsels- eller D-nummer", antallTreff: "0" }],
+      ["søk resultat valgt", { klassifisering: "Annet" }],
+    ]);
+    const argumenter = JSON.stringify(sporHendelse.mock.calls);
+    expect(argumenter).not.toContain("12345678901");
+    expect(argumenter).not.toContain("Ola Nordmann");
   });
 });

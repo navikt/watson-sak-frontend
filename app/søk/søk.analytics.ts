@@ -28,8 +28,28 @@ export function klassifiserSøk(søketekst: string): SøkeKlassifisering {
   return "Annet";
 }
 
+type Treffintervall = "0" | "1" | "2-10" | "11+";
+
+/** Antall treff som grovt intervall. */
+export function treffintervall(antall: number): Treffintervall {
+  if (antall <= 0) return "0";
+  if (antall === 1) return "1";
+  if (antall <= 10) return "2-10";
+  return "11+";
+}
+
 export const søkAnalytics = {
   utført(kilde: Søkekilde, søketekst: string) {
     sporHendelse("søk utført", { kilde, klassifisering: klassifiserSøk(søketekst) });
+  },
+  /** Sendes når første side med resultater vises. Søketeksten sendes aldri, bare typen søk. */
+  resultatVist(søketekst: string, totalAntall: number) {
+    sporHendelse("søk resultat vist", {
+      klassifisering: klassifiserSøk(søketekst),
+      antallTreff: treffintervall(totalAntall),
+    });
+  },
+  resultatValgt(søketekst: string) {
+    sporHendelse("søk resultat valgt", { klassifisering: klassifiserSøk(søketekst) });
   },
 };

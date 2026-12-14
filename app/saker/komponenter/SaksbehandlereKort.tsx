@@ -450,6 +450,7 @@ export function SaksbehandlereKort({
       />
       <TildelSaksbehandlerModal
         sakId={String(sak.id)}
+        sakOpprettet={sak.opprettet}
         saksbehandlere={[]}
         saksbehandlerDetaljer={mottakereForTildeling}
         åpen={visTildelModal}
@@ -468,6 +469,7 @@ export function SaksbehandlereKort({
       {tillatteHandlinger && åpenSaksflyt && (
         <SaksflytModal
           sakId={String(sak.id)}
+          sakOpprettet={sak.opprettet}
           tillatteHandlinger={tillatteHandlinger}
           start={åpenSaksflyt}
           registrerteNotater={registrerteNotater}
