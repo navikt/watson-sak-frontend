@@ -28,6 +28,7 @@ import {
   MAL_GRUPPE,
   MAL_KATEGORI,
   MAL_NAVN,
+  NYE_INNHENTINGSMALER,
   type MalGruppe,
   type MalId,
 } from "./dokument/maler";
@@ -52,6 +53,8 @@ type OpprettDokumentModalProps = {
   steg: KontrollsakSteg;
   oppretter: boolean;
   svar?: unknown;
+  /** Styres av feature-flagget `watson-sak-nye-innhentingsmaler`. */
+  visNyeInnhentingsmaler: boolean;
   onClose: () => void;
   onVelg: (valg?: Valg) => void;
 };
@@ -178,16 +181,20 @@ export function OpprettDokumentModal({
   steg,
   oppretter,
   svar,
+  visNyeInnhentingsmaler,
   onClose,
   onVelg,
 }: OpprettDokumentModalProps) {
+  const erSynlig = (malId: MalId) =>
+    erMalTilgjengelig(malId, steg) &&
+    (visNyeInnhentingsmaler || !NYE_INNHENTINGSMALER.includes(malId));
   const [søk, setSøk] = useState("");
   const { sistBrukte, registrer } = useSistBrukteMaler();
 
-  const tilgjengelige = MAL_IDER.filter((malId) => erMalTilgjengelig(malId, steg));
+  const tilgjengelige = MAL_IDER.filter(erSynlig);
   const valgIGruppe = (gruppe: MalGruppe) =>
     tilgjengelige.filter((malId) => MAL_GRUPPE[malId] === gruppe).flatMap(valgForMal);
-  const sistBrukteTilgjengelige = sistBrukte.filter(({ malId }) => erMalTilgjengelig(malId, steg));
+  const sistBrukteTilgjengelige = sistBrukte.filter(({ malId }) => erSynlig(malId));
 
   const lukk = () => {
     setSøk("");

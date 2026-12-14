@@ -17,7 +17,15 @@ import { OpprettMappeModal } from "./mapper/MappeModaler";
 import { OpprettDokumentModal } from "./OpprettDokumentModal";
 import type { DokumentNode, FilResponse } from "./typer";
 
-function OpprettDokumentKnapp({ sakId, steg }: { sakId: string; steg: KontrollsakSteg }) {
+function OpprettDokumentKnapp({
+  sakId,
+  steg,
+  visNyeInnhentingsmaler,
+}: {
+  sakId: string;
+  steg: KontrollsakSteg;
+  visNyeInnhentingsmaler: boolean;
+}) {
   const action = RouteConfig.API.SAK_DOKUMENTER.replace(":sakId", sakId);
   const fetcher = useFetcher<{ ok?: boolean; teknisk?: boolean; feilId?: string }>();
   const [åpen, settÅpen] = useState(false);
@@ -58,6 +66,7 @@ function OpprettDokumentKnapp({ sakId, steg }: { sakId: string; steg: Kontrollsa
           steg={steg}
           oppretter={fetcher.state !== "idle"}
           svar={tekniskFeilSvar}
+          visNyeInnhentingsmaler={visNyeInnhentingsmaler}
           onClose={() => {
             settÅpen(false);
             settTekniskFeilSvar(undefined);
@@ -105,6 +114,8 @@ interface SakFilområdeProps {
    * (eier eller delt med på en fordelt sak), se `kanEndreSak` i `sakstilgang.ts`. Standard: `false`
    */
   kanEndreFiler?: boolean;
+  /** Vis de nye innhentings- og purrebrevene (feature-flagg). Standard: `false` */
+  visNyeInnhentingsmaler?: boolean;
   /** Bare lokal mock: vis hvor migreringsnotatet skal ligge, uten å lagre innhold. */
   visMigreringsnotatForhandsvisning?: boolean;
   /** Bare lokal mock: syntetisk notat som vises som et dokumentkort under Filer. */
@@ -125,6 +136,7 @@ export function SakFilområde({
   redigerbar = true,
   kanLasteOppFiler = redigerbar,
   kanEndreFiler = false,
+  visNyeInnhentingsmaler = false,
   visMigreringsnotatForhandsvisning = false,
   migreringsnotatEksempel = null,
 }: SakFilområdeProps) {
@@ -268,7 +280,13 @@ export function SakFilområde({
                 </>
               )}
               {kanLasteOppFiler && <OpprettMappeKnapp sakId={sakId} mapper={alleMapper} />}
-              {redigerbar && <OpprettDokumentKnapp sakId={sakId} steg={steg} />}
+              {redigerbar && (
+                <OpprettDokumentKnapp
+                  sakId={sakId}
+                  steg={steg}
+                  visNyeInnhentingsmaler={visNyeInnhentingsmaler}
+                />
+              )}
             </HStack>
           )}
         </HStack>

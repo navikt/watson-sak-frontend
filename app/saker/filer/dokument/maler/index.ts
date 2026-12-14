@@ -78,6 +78,15 @@ const MAL_STEG: Record<MalId, KontrollsakSteg[] | null> = {
   "orientering-henleggelse": STRAFFERETTSLIG_STEG,
 };
 
+/** Maler som er skjult bak feature-flagget `watson-sak-nye-innhentingsmaler`. */
+export const NYE_INNHENTINGSMALER: readonly MalId[] = [
+  "innhenting-arbeidstilsynet",
+  "innhenting-bostyrer",
+  "innhenting-grensekontroll",
+  "purrebrev",
+  "purrebrev-nr-2",
+];
+
 export function erMalTilgjengelig(malId: MalId, steg: KontrollsakSteg): boolean {
   const tillatteSteg = MAL_STEG[malId];
   return tillatteSteg === null || tillatteSteg.includes(steg);

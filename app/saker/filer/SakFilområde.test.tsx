@@ -50,7 +50,7 @@ function renderOmråde(props: Parameters<typeof SakFilområde>[0]) {
   const Stub = createRoutesStub([
     {
       path: "/saker/:sakId",
-      Component: () => <SakFilområde {...props} />,
+      Component: () => <SakFilområde visNyeInnhentingsmaler {...props} />,
     },
   ]);
   return render(<Stub initialEntries={["/saker/ABC-123"]} />);
@@ -64,7 +64,7 @@ function renderOmrådeMedAction(
   const Stub = createRoutesStub([
     {
       path: "/saker/:sakId",
-      Component: () => <SakFilområde {...props} />,
+      Component: () => <SakFilområde visNyeInnhentingsmaler {...props} />,
     },
     {
       path: RouteConfig.API.SAK_DOKUMENTER,
@@ -434,6 +434,23 @@ describe("SakFilområde", () => {
     expect(screen.getAllByRole("button", { name: /^Innhentingsbrev$/ })).toHaveLength(1);
     expect(screen.getByText("Hente inn opplysninger fra eksterne parter")).toBeDefined();
     expect(screen.getByRole("button", { name: "Purrebrev (2)" })).toBeDefined();
+  });
+
+  it("skjuler de nye innhentings- og purrebrevene når flagget er av", async () => {
+    renderOmråde({
+      dokumenter: [],
+      filer: [],
+      sakId: "ABC-123",
+      steg: "UTREDNING",
+      visNyeInnhentingsmaler: false,
+    });
+
+    fireEvent.click(screen.getByText("Opprett dokument"));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Innhentingsbrev (1)" }));
+    expect(screen.getByRole("button", { name: "Innhentingsbrev" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Innhenting – Bostyrer" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Purrebrev/ })).toBeNull();
   });
 
   it("filtrerer maler på søk og viser melding når ingen passer", async () => {

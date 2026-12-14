@@ -6,4 +6,6 @@ export enum FeatureFlagg {
   LUMI_UNDERSOKELSE = "watson-sak-lumi-undersokelse",
   /** Korrigering av stegbytter for Team Holmes (TH-226). Samme flagg brukes i watson-admin-api. */
   KORRIGERING = "watson-sak-korrigering",
+  /** De fem nye innhentings- og purrebrevene (TH-197), til produktleder har godkjent dem. */
+  NYE_INNHENTINGSMALER = "watson-sak-nye-innhentingsmaler",
 }

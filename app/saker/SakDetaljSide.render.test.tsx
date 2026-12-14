@@ -40,6 +40,9 @@ const visningsmiljø = vi.hoisted(() => ({ verdi: "local-mock" }));
 vi.mock("~/miljø/useMiljø", () => ({
   useMiljø: () => visningsmiljø.verdi,
 }));
+vi.mock("~/feature-toggling/useFeatureFlagg", () => ({
+  useEnkeltFeatureFlagg: () => false,
+}));
 
 const testRequest = new Request("http://localhost");
 const testSakId = "201";
