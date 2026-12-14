@@ -298,3 +298,47 @@ describe("orienteringsbrev til bruker", () => {
     }
   });
 });
+
+describe("innhentings- og purrebrev til eksterne parter", () => {
+  const BREV: MalId[] = [
+    "innhenting-arbeidstilsynet",
+    "innhenting-bostyrer",
+    "innhenting-grensekontroll",
+    "purrebrev",
+    "purrebrev-nr-2",
+  ];
+
+  it.each(BREV)("%s: er en brevmal med beskrivelse og tilgjengelig i alle steg", (id) => {
+    expect(MAL_KATEGORI[id]).toBe("brev");
+    expect(BREVMAL_BESKRIVELSE[id]).toBeTruthy();
+    expect(erMalTilgjengelig(id, "OPPRETTET")).toBe(true);
+    expect(erMalTilgjengelig(id, "STRAFFERETTSLIG_VURDERING")).toBe(true);
+  });
+
+  it.each(BREV)("%s: er merket unntatt offentlighet og har begge hjemmelsalternativene", (id) => {
+    const tekst = JSON.stringify(byggMalInnhold({ malId: id, erStraffesak: false }));
+
+    expect(tekst).toContain("jf. offl. § 13, jf. Nav-loven § 7");
+    expect(tekst).toContain("folketrygdloven § 21-4 første, tredje og sjette ledd");
+    expect(tekst).toContain("folketrygdloven § 21-4 a første og tredje ledd");
+    expect(tekst).toContain("forvaltningsloven § 14");
+  });
+
+  it.each(BREV)("%s: setter inn referanse, dato og saksbehandler", (id) => {
+    expect(variabelIder(byggMalInnhold({ malId: id, erStraffesak: false }))).toEqual(
+      expect.arrayContaining(["saksnummer", "dagens-dato", "saksbehandler", "avdeling"]),
+    );
+  });
+
+  it.each(["purrebrev", "purrebrev-nr-2"] as MalId[])("%s: har lovtekstene som vedlegg", (id) => {
+    expect(JSON.stringify(byggMalInnhold({ malId: id, erStraffesak: false }))).toContain(
+      "Vedlegg: Lovtekster",
+    );
+  });
+
+  it("purrebrev nr. 2 varsler om mulig anmeldelse", () => {
+    expect(
+      JSON.stringify(byggMalInnhold({ malId: "purrebrev-nr-2", erStraffesak: false })),
+    ).toContain("folketrygdloven § 25-12 andre ledd");
+  });
+});
