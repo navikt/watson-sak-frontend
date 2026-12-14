@@ -1,6 +1,6 @@
 import { FileXMarkIcon, MagnifyingGlassIcon } from "@navikt/aksel-icons";
 import { BodyShort, Box, Button, Heading, HStack, Pagination, Tag, VStack } from "@navikt/ds-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { data, Link, unstable_useRoute, useActionData, useFetcher } from "react-router";
 import { sporHendelse } from "~/analytics/analytics";
 import { Innsendingsfeil } from "~/feilhåndtering/Innsendingsfeil";
@@ -27,6 +27,7 @@ import {
 import { hentValgfriTekst } from "~/utils/form-data";
 import { søkSaker, type SøkeType } from "./søk.server";
 import { HURTIGSØK_INPUT_SELECTOR } from "./sok-navigasjon";
+import { søkAnalytics } from "./søk.analytics";
 import type { Route } from "./+types/SøkSide.route";
 
 export const handle = { bredPageBlock: true };
@@ -224,6 +225,12 @@ function SøkInnhold({
 
   const resultatlisteRef = useRef<HTMLDivElement>(null);
 
+  // Spor antall treff én gang per søk. Bla til neste side teller ikke som et nytt søk.
+  useEffect(() => {
+    if (!resultater || side !== 1) return;
+    søkAnalytics.resultatVist(søketekst, totalAntall);
+  }, [resultater, side, søketekst, totalAntall]);
+
   function fokuserHeaderSøkefelt() {
     document.querySelector<HTMLInputElement>(HURTIGSØK_INPUT_SELECTOR)?.focus();
   }
@@ -277,6 +284,11 @@ function SøkInnhold({
                 <div
                   ref={resultatlisteRef}
                   onKeyDown={handleResultatlisteKeyDown}
+                  onClickCapture={(event) => {
+                    if ((event.target as HTMLElement).closest("a")) {
+                      søkAnalytics.resultatValgt(søketekst);
+                    }
+                  }}
                   data-søk-resultatliste
                   className="overflow-x-auto [&_table]:w-full"
                 >
