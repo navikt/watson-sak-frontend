@@ -225,11 +225,14 @@ function SøkInnhold({
 
   const resultatlisteRef = useRef<HTMLDivElement>(null);
 
-  // Spor antall treff én gang per søk. Bla til neste side teller ikke som et nytt søk.
+  // Spor antall treff én gang per søk. Komponenten remonteres ved nytt søk, så bla mellom
+  // sidene i samme søk skal ikke spores på nytt.
+  const erResultatSporet = useRef(false);
   useEffect(() => {
-    if (!resultater || side !== 1) return;
+    if (!resultater || erResultatSporet.current) return;
+    erResultatSporet.current = true;
     søkAnalytics.resultatVist(søketekst, totalAntall);
-  }, [resultater, side, søketekst, totalAntall]);
+  }, [resultater, søketekst, totalAntall]);
 
   function fokuserHeaderSøkefelt() {
     document.querySelector<HTMLInputElement>(HURTIGSØK_INPUT_SELECTOR)?.focus();
@@ -284,11 +287,6 @@ function SøkInnhold({
                 <div
                   ref={resultatlisteRef}
                   onKeyDown={handleResultatlisteKeyDown}
-                  onClickCapture={(event) => {
-                    if ((event.target as HTMLElement).closest("a")) {
-                      søkAnalytics.resultatValgt(søketekst);
-                    }
-                  }}
                   data-søk-resultatliste
                   className="overflow-x-auto [&_table]:w-full"
                 >
@@ -296,6 +294,7 @@ function SøkInnhold({
                     {...SAKSLISTE_OPPSETT}
                     rader={sorterteResultater.map((sak) => mapKontrollsakTilSakslisteRad(sak))}
                     tomTekst="Ingen saker funnet."
+                    onRadÅpnet={() => søkAnalytics.resultatValgt(søketekst)}
                     tilbake={{ to: RouteConfig.SØK, label: "Søk" }}
                     sortering={{
                       kolonne: sortering.kolonne,

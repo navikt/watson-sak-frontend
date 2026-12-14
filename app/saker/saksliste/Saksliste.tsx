@@ -50,6 +50,8 @@ type SakslisteProps = {
   tomTekst: string;
   size?: "small" | "medium";
   renderRadHandling?: (rad: SakslisteRad) => ReactNode;
+  /** Kalles én gang når brukeren åpner en sak, uansett om det er via lenke, klikk på raden eller tastatur. */
+  onRadÅpnet?: (rad: SakslisteRad) => void;
   handlingKolonneTittel?: ReactNode;
   sortering?: SakslisteSortering;
   /** Opphav som følger med til saken, slik at sakens «tilbake»-knapp fører hit. */
@@ -107,6 +109,7 @@ export function Saksliste({
   tomTekst,
   size = "medium",
   renderRadHandling,
+  onRadÅpnet,
   handlingKolonneTittel,
   sortering,
   tilbake,
@@ -146,9 +149,13 @@ export function Saksliste({
           </Table.Row>
         ) : (
           rader.map((rad) => {
+            const registrerÅpning = () => {
+              sporHendelse("sak åpnet");
+              onRadÅpnet?.(rad);
+            };
             const gåTilRad = rad.detaljHref
               ? () => {
-                  sporHendelse("sak åpnet");
+                  registrerÅpning();
                   navigate(rad.detaljHref ?? "", { state: lenkeState });
                 }
               : undefined;
@@ -186,7 +193,7 @@ export function Saksliste({
               >
                 {kolonner.map((kolonne) => (
                   <Table.DataCell key={kolonne}>
-                    {renderCelle(rad, kolonne, lenkeState)}
+                    {renderCelle(rad, kolonne, lenkeState, registrerÅpning)}
                   </Table.DataCell>
                 ))}
                 {renderRadHandling ? (
@@ -205,11 +212,12 @@ function renderCelle(
   rad: SakslisteRad,
   kolonne: SakslisteKolonne,
   lenkeState?: { tilbake: Tilbakemål },
+  onLenkeKlikk?: () => void,
 ) {
   switch (kolonne) {
     case "saksid":
       return rad.detaljHref ? (
-        <Link as={RouterLink} to={rad.detaljHref} state={lenkeState}>
+        <Link as={RouterLink} to={rad.detaljHref} state={lenkeState} onClick={onLenkeKlikk}>
           {rad.saksreferanse}
         </Link>
       ) : (
