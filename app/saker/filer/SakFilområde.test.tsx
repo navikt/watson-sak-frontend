@@ -441,14 +441,17 @@ describe("SakFilområde", () => {
 
     fireEvent.click(screen.getByText("Opprett dokument"));
     const søkefelt = await screen.findByRole("searchbox", { name: "Søk etter mal" });
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("");
 
     fireEvent.change(søkefelt, { target: { value: "purre" } });
-    expect(screen.getByText("2 maler passer med søket")).toBeDefined();
+    expect(status.textContent).toBe("2 maler passer med søket");
     expect(screen.getByRole("button", { name: "Purrebrev nr. 2" })).toBeDefined();
     expect(screen.queryByRole("button", { name: /^Kontrollrapport/ })).toBeNull();
 
     fireEvent.change(søkefelt, { target: { value: "klagebrev" } });
-    expect(screen.getByText("Ingen maler passer med «klagebrev»")).toBeDefined();
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status.textContent).toContain("Ingen maler passer med «klagebrev»");
     expect(screen.getByText("Blankt dokument")).toBeDefined();
   });
 

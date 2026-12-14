@@ -231,29 +231,32 @@ export function OpprettDokumentModal({
               onClear={() => setSøk("")}
             />
 
-            {søker ? (
-              antallTreff > 0 ? (
-                <>
-                  <BodyShort role="status">
+            {/* Montert hele tiden, slik at skjermlesere annonserer endringer i søkeresultatet */}
+            <div role="status" className="empty:absolute">
+              {søker &&
+                (antallTreff > 0 ? (
+                  <BodyShort>
                     {antallTreff === 1 ? "1 mal passer" : `${antallTreff} maler passer`} med søket
                   </BodyShort>
-                  {treff.map(({ gruppe, tittel, valg }) => (
-                    <Seksjon key={gruppe} tittel={tittel}>
-                      <Malrutenett valg={valg} onVelg={velg} />
-                    </Seksjon>
-                  ))}
-                </>
-              ) : (
-                <VStack gap="space-4" role="status">
-                  <Heading level="2" size="small">
-                    Ingen maler passer med «{søk.trim()}»
-                  </Heading>
-                  <BodyShort>
-                    Sjekk stavingen eller prøv et annet ord. Du kan også starte med et blankt
-                    dokument.
-                  </BodyShort>
-                </VStack>
-              )
+                ) : (
+                  <VStack gap="space-4">
+                    <Heading level="2" size="small">
+                      Ingen maler passer med «{søk.trim()}»
+                    </Heading>
+                    <BodyShort>
+                      Sjekk stavingen eller prøv et annet ord. Du kan også starte med et blankt
+                      dokument.
+                    </BodyShort>
+                  </VStack>
+                ))}
+            </div>
+
+            {søker ? (
+              treff.map(({ gruppe, tittel, valg }) => (
+                <Seksjon key={gruppe} tittel={tittel}>
+                  <Malrutenett valg={valg} onVelg={velg} />
+                </Seksjon>
+              ))
             ) : (
               <>
                 {sistBrukteTilgjengelige.length > 0 && (
