@@ -1,4 +1,4 @@
-import { InboxDownIcon } from "@navikt/aksel-icons";
+import { ChevronDownIcon, ChevronUpIcon, InboxDownIcon } from "@navikt/aksel-icons";
 import {
   ActionMenu,
   Alert,
@@ -309,14 +309,18 @@ function Radhandlinger({
   onSkalIkkeFlyttes: () => void;
   onEndreTildeling: () => void;
 }) {
+  const [menyÅpen, setMenyÅpen] = useState(false);
   if (somMeny) {
+    const Chevron = menyÅpen ? ChevronUpIcon : ChevronDownIcon;
     return (
-      <ActionMenu>
+      <ActionMenu open={menyÅpen} onOpenChange={setMenyÅpen}>
         <ActionMenu.Trigger>
           <Button
             type="button"
             variant="secondary"
             size="small"
+            icon={<Chevron aria-hidden />}
+            iconPosition="right"
             aria-label={`Handlinger for PID ${k.legacyPid}`}
           >
             Handlinger

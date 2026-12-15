@@ -458,11 +458,18 @@ describe("MigreringInnhold", () => {
       expect(forhåndsutfyll).not.toHaveBeenCalled();
     });
 
-    it("menyknappen er en sekundærknapp med teksten Handlinger", () => {
+    it("menyknappen heter Handlinger og har en pil som snur når menyen åpnes", () => {
       renderLeder();
 
       const knapp = screen.getByRole("button", { name: "Handlinger for PID 100245" });
       expect(knapp.textContent).toBe("Handlinger");
+      expect(knapp.getAttribute("aria-expanded")).toBe("false");
+      const pilNed = knapp.querySelector("svg")?.innerHTML;
+
+      fireEvent.click(knapp);
+
+      expect(knapp.getAttribute("aria-expanded")).toBe("true");
+      expect(knapp.querySelector("svg")?.innerHTML).not.toBe(pilNed);
     });
 
     it("åpner «Skal ikke flyttes» fra menyen", async () => {
