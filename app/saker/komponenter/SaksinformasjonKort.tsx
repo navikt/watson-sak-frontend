@@ -352,7 +352,7 @@ export function SaksinformasjonKort({
                 )}
               </VStack>
 
-              <HGrid columns={{ xs: 1, md: 2, xl: 3 }} gap="space-4">
+              <HGrid columns={{ xs: 1, md: 2 }} gap="space-24" className="max-w-[724px]">
                 <div className="w-fit">
                   <Select
                     id={ankerIdForFelt("kategori")}
@@ -404,9 +404,7 @@ export function SaksinformasjonKort({
                   </Select>
                 </div>
 
-                <div aria-hidden className="hidden xl:block" />
-
-                <div id={ankerIdForFelt("misbruktype")} className="w-fit">
+                <div id={ankerIdForFelt("misbruktype")} className="w-full max-w-[500px] md:col-span-2">
                   <UNSAFE_Combobox
                     label="Misbrukstype"
                     size="small"
@@ -445,27 +443,6 @@ export function SaksinformasjonKort({
                   ))}
                 </div>
 
-                <div className="w-fit">
-                  <TextField
-                    id={ankerIdForFelt("arbeidsgivere")}
-                    label="Organisasjonsnummer"
-                    description="Dersom en bedrift bør knyttes til saken"
-                    size="small"
-                    value={organisasjonsnummerTekst}
-                    onChange={(event) => {
-                      const tekst = event.target.value;
-                      setOrganisasjonsnummerTekst(tekst);
-                      oppdaterLokaleVerdier("arbeidsgivere", parseOrganisasjonsnumre(tekst));
-                    }}
-                    error={førsteFeilForFelt(feil, "arbeidsgivere")}
-                  />
-                  {lokaleVerdier.arbeidsgivere.map((orgnr) => (
-                    <input key={orgnr} type="hidden" name="arbeidsgivere" value={orgnr} />
-                  ))}
-                </div>
-
-                <div aria-hidden className="hidden xl:block" />
-
                 <div id={ankerIdForFelt("merking")} className="w-fit">
                   <UNSAFE_Combobox
                     label="Merking"
@@ -503,6 +480,25 @@ export function SaksinformasjonKort({
                   />
                   {lokaleVerdier.merking.map((merking) => (
                     <input key={merking} type="hidden" name="merking" value={merking} />
+                  ))}
+                </div>
+
+                <div className="w-fit">
+                  <TextField
+                    id={ankerIdForFelt("arbeidsgivere")}
+                    label="Organisasjonsnummer"
+                    description="Dersom en bedrift bør knyttes til saken"
+                    size="small"
+                    value={organisasjonsnummerTekst}
+                    onChange={(event) => {
+                      const tekst = event.target.value;
+                      setOrganisasjonsnummerTekst(tekst);
+                      oppdaterLokaleVerdier("arbeidsgivere", parseOrganisasjonsnumre(tekst));
+                    }}
+                    error={førsteFeilForFelt(feil, "arbeidsgivere")}
+                  />
+                  {lokaleVerdier.arbeidsgivere.map((orgnr) => (
+                    <input key={orgnr} type="hidden" name="arbeidsgivere" value={orgnr} />
                   ))}
                 </div>
               </HGrid>
