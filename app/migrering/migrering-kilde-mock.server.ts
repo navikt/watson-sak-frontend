@@ -14,6 +14,7 @@ import {
   hentMigreringsstatus,
   INGEN_MOTTAKERE,
   MIGRERING_SIDESTORRELSE,
+  type IkkeFlyttesMarkering,
   type MigreringAnsatt,
   type MigreringFilter,
   type MigreringKandidat,
@@ -52,10 +53,21 @@ function merkAlleredeOverforte(
 
 const ALLEREDE_FLYTTET_NØKKEL = "__ALLEREDE_FLYTTET__:";
 
+const IKKE_FLYTTES_NØKKEL = "__IKKE_FLYTTES__:";
+
+/** Lagret status i mock-sesjonen: «Allerede flyttet» eller «Skal ikke flyttes». */
 function medAlleredeFlyttetStatus(
   kandidat: MigreringKandidat,
   alleredeFlyttet: ReadonlyMap<string, string>,
 ): MigreringKandidat {
+  const ikkeFlyttes = alleredeFlyttet.get(`${IKKE_FLYTTES_NØKKEL}${kandidat.kandidatId}`);
+  if (ikkeFlyttes) {
+    return {
+      ...kandidat,
+      migreringsstatus: "SKAL_IKKE_FLYTTES",
+      ikkeFlyttes: JSON.parse(ikkeFlyttes) as IkkeFlyttesMarkering,
+    };
+  }
   return alleredeFlyttet.has(`${ALLEREDE_FLYTTET_NØKKEL}${kandidat.kandidatId}`)
     ? { ...kandidat, migreringsstatus: "FULLSTENDIG", fullfortType: "ALLEREDE_FLYTTET" }
     : kandidat;
@@ -93,7 +105,10 @@ function sideAv(kandidater: MigreringKandidat[], side: number): MigreringSide {
 function medFilter(kandidater: MigreringKandidat[], filter: MigreringFilter): MigreringKandidat[] {
   return kandidater.filter(
     (k) =>
-      (filter.status.length === 0 || filter.status.includes(hentMigreringsstatus(k))) &&
+      // Uten statusfilter vises alt unntatt «Skal ikke flyttes», slik backend gjør.
+      (filter.status.length === 0
+        ? hentMigreringsstatus(k) !== "SKAL_IKKE_FLYTTES"
+        : filter.status.includes(hentMigreringsstatus(k))) &&
       (!filter.enhet || k.enhet === filter.enhet) &&
       (!filter.ansvarlig || k.ansvar.navIdent === filter.ansvarlig),
   );
@@ -130,7 +145,7 @@ function mottakerValgMedLeder(bruker: {
 /** Gjenskaper backend-reglene med syntetiske data. Tildelinger lagres i mock-sesjonen. */
 export function mockMigreringKilde(request: Request): MigreringKilde {
   return {
-    async hentLister({ side, filter }) {
+    async hentLister({ side, ikkeFlyttesSide, filter }) {
       const bruker = await hentInnloggetBruker({ request });
       const state = hentMockState(request);
       const tildelinger = state.migreringTildelinger;
@@ -179,13 +194,13 @@ export function mockMigreringKilde(request: Request): MigreringKilde {
             ].filter((k) => ansatteValg.some((a) => a.navIdent === k.ansvar.navIdent)),
           )
         : egne;
-      const liste = medFilter(
-        alle,
-        bruker.erLeder ? filter : { ...filter, enhet: null, ansvarlig: null },
-      );
+      const brukerFilter = bruker.erLeder ? filter : { ...filter, enhet: null, ansvarlig: null };
+      const liste = medFilter(alle, brukerFilter);
+      const skalIkkeFlyttes = medFilter(alle, { ...brukerFilter, status: ["SKAL_IKKE_FLYTTES"] });
 
       return {
         liste: sideAv(liste, side),
+        skalIkkeFlyttes: sideAv(skalIkkeFlyttes, ikkeFlyttesSide),
         ansatteValg,
         mottakerValg: bruker.erLeder ? mottakerValgMedLeder(bruker) : INGEN_MOTTAKERE,
         filter,
@@ -268,6 +283,33 @@ export function mockMigreringKilde(request: Request): MigreringKilde {
         sak.opprettet = `${forhandsvisning.nyOpprettet}T12:00:00Z`;
       }
       state.migreringTildelinger.set(`${ALLEREDE_FLYTTET_NØKKEL}${kandidatId}`, sakId);
+      return { ok: true };
+    },
+
+    async endreSkalIkkeFlyttes(kandidatId, begrunnelse) {
+      const bruker = await hentInnloggetBruker({ request });
+      const kandidat = hentMockKandidaterMedStatus(request, bruker).find(
+        (k) => k.kandidatId === kandidatId,
+      );
+      if (!kandidat) return { ok: false, status: 404 };
+      const status = hentMigreringsstatus(kandidat);
+      const lagret = hentMockState(request).migreringTildelinger;
+      const nøkkel = `${IKKE_FLYTTES_NØKKEL}${kandidatId}`;
+      if (begrunnelse === null) {
+        if (status === "IKKE_PABEGYNT") return { ok: true };
+        if (status !== "SKAL_IKKE_FLYTTES") return { ok: false, status: 409 };
+        lagret.delete(nøkkel);
+        return { ok: true };
+      }
+      if (status !== "IKKE_PABEGYNT" || kandidat.alleredeMigrertTilKontrollsakId) {
+        return { ok: false, status: 409 };
+      }
+      const markering: IkkeFlyttesMarkering = {
+        begrunnelse,
+        navIdent: bruker.navIdent,
+        tidspunkt: new Date().toISOString(),
+      };
+      lagret.set(nøkkel, JSON.stringify(markering));
       return { ok: true };
     },
   };

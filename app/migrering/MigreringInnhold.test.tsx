@@ -89,6 +89,7 @@ const mottakerValg: MigreringMottakere = {
 function lagLister(delvis: Partial<MigreringLister> = {}): MigreringLister {
   return {
     liste: lagSide([]),
+    skalIkkeFlyttes: lagSide([]),
     ansatteValg: [],
     mottakerValg: { enheter: [], mottakere: [] },
     filter: { status: [], enhet: null, ansvarlig: null },
@@ -637,6 +638,109 @@ describe("MigreringInnhold", () => {
       renderSide(lagLister());
 
       expect(screen.queryByText(/^Viser /)).toBeNull();
+    });
+  });
+
+  describe("Skal ikke flyttes", () => {
+    it("krever begrunnelse før saken markeres", async () => {
+      const { tildel } = renderSide(
+        lagLister({ liste: lagSide([kandidat("100245", "IKKE_PABEGYNT")]) }),
+      );
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Marker PID 100245 som skal ikke flyttes" }),
+      );
+      fireEvent.click(await screen.findByRole("button", { name: "Bekreft" }));
+
+      expect(await screen.findByText("Du må velge en begrunnelse")).not.toBeNull();
+      expect(tildel).not.toHaveBeenCalled();
+    });
+
+    it("sender valgt begrunnelse og kunngjør markeringen", async () => {
+      const { tildel } = renderSide(
+        lagLister({ liste: lagSide([kandidat("100245", "IKKE_PABEGYNT")]) }),
+        "/migrering",
+        { ok: true, intent: "skal-ikke-flyttes", kandidatId: "UTREDNING:100245" },
+      );
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Marker PID 100245 som skal ikke flyttes" }),
+      );
+      fireEvent.click(await screen.findByRole("radio", { name: "Duplikat" }));
+      fireEvent.click(screen.getByRole("button", { name: "Bekreft" }));
+
+      await waitFor(() => expect(tildel).toHaveBeenCalledTimes(1));
+      const skjema = (tildel.mock.calls[0] as unknown as [{ request: Request }])[0].request;
+      const data = await skjema.formData();
+      expect(data.get("intent")).toBe("skal-ikke-flyttes");
+      expect(data.get("begrunnelse")).toBe("DUPLIKAT");
+      expect(data.get("kandidatId")).toBe("UTREDNING:100245");
+      expect(
+        await screen.findByText("PID 100245 er markert som «Skal ikke flyttes»."),
+      ).not.toBeNull();
+    });
+
+    it("viser feilmelding og lar saken stå når lagringen feiler", async () => {
+      renderSide(
+        lagLister({ liste: lagSide([kandidat("100245", "IKKE_PABEGYNT")]) }),
+        "/migrering",
+        { ok: false, intent: "skal-ikke-flyttes", status: 409 },
+      );
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Marker PID 100245 som skal ikke flyttes" }),
+      );
+      fireEvent.click(await screen.findByRole("radio", { name: "Annet" }));
+      fireEvent.click(screen.getByRole("button", { name: "Bekreft" }));
+
+      expect(await screen.findByText(/allerede påbegynt, flyttet eller markert/)).not.toBeNull();
+      expect(screen.getByRole("dialog")).not.toBeNull();
+    });
+
+    it("tilbyr bare markering for saker som ikke er startet", () => {
+      renderSide(lagLister({ liste: lagSide([kandidat("100246", "UNDER_MIGRERING", 1182)]) }));
+
+      expect(screen.queryByRole("button", { name: /som skal ikke flyttes/ })).toBeNull();
+    });
+
+    it("viser sammenfoldet tabell med begrunnelse og angreknapp", async () => {
+      const markert = kandidat("100250", "SKAL_IKKE_FLYTTES", null, {
+        ikkeFlyttes: {
+          begrunnelse: "FEILREGISTRERING",
+          navIdent: "L999999",
+          tidspunkt: "2026-12-15T10:00:00Z",
+        },
+      });
+      const { tildel } = renderSide(
+        lagLister({ skalIkkeFlyttes: lagSide([markert]) }),
+        "/migrering",
+        { ok: true, intent: "angre-skal-ikke-flyttes", kandidatId: "UTREDNING:100250" },
+      );
+
+      expect(
+        screen.getByRole("heading", { level: 2, name: "Skal ikke flyttes (1)" }),
+      ).not.toBeNull();
+      const knapp = screen
+        .getAllByRole("button")
+        .find((b) => b.getAttribute("aria-expanded") === "false");
+      if (!knapp) throw new Error("Fant ikke knappen som folder ut tabellen");
+      fireEvent.click(knapp);
+
+      const tabell = nærmeste(screen.getByRole("columnheader", { name: "Begrunnelse" }), "table");
+      expect(within(tabell).queryByRole("columnheader", { name: "Status" })).toBeNull();
+      expect(screen.getByText("Feilregistrering")).not.toBeNull();
+
+      fireEvent.click(
+        screen.getByRole("button", { name: "Angre «Skal ikke flyttes» for PID 100250" }),
+      );
+      await waitFor(() => expect(tildel).toHaveBeenCalledTimes(1));
+      expect(await screen.findByText("PID 100250 er flyttet tilbake til listen.")).not.toBeNull();
+    });
+
+    it("skjuler tabellen når ingen saker er markert", () => {
+      renderSide(lagLister());
+
+      expect(screen.queryByRole("heading", { name: /Skal ikke flyttes \(/ })).toBeNull();
     });
   });
 });

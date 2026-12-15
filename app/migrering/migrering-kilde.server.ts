@@ -2,7 +2,13 @@ import { skalBrukeMockdata } from "~/config/env.server";
 import type { hentInnloggetBruker } from "~/auth/innlogget-bruker.server";
 import { httpMigreringKilde } from "./migrering-kilde-http.server";
 import { mockMigreringKilde } from "./migrering-kilde-mock.server";
-import type { AlleredeFlyttetForhandsvisning, MigreringFilter, MigreringLister } from "./types";
+import type { SkalIkkeFlyttesSvar } from "./api.server";
+import type {
+  AlleredeFlyttetForhandsvisning,
+  IkkeFlyttesBegrunnelse,
+  MigreringFilter,
+  MigreringLister,
+} from "./types";
 
 type MigreringBruker = Awaited<ReturnType<typeof hentInnloggetBruker>>;
 
@@ -23,7 +29,11 @@ export type MarkerAlleredeFlyttetSvar =
  * Adapterne kaster `Response` ved avvist handling, slik loader og action gjør.
  */
 export interface MigreringKilde {
-  hentLister(args: { side: number; filter: MigreringFilter }): Promise<MigreringLister>;
+  hentLister(args: {
+    side: number;
+    ikkeFlyttesSide: number;
+    filter: MigreringFilter;
+  }): Promise<MigreringLister>;
   tildel(args: {
     bruker: MigreringBruker;
     kandidatId: string;
@@ -34,6 +44,11 @@ export interface MigreringKilde {
     sakId: string,
   ): Promise<ForhandsvisAlleredeFlyttetSvar>;
   markerAlleredeFlyttet(kandidatId: string, sakId: string): Promise<MarkerAlleredeFlyttetSvar>;
+  /** Markerer kandidaten som «Skal ikke flyttes», eller angrer når `begrunnelse` er `null`. */
+  endreSkalIkkeFlyttes(
+    kandidatId: string,
+    begrunnelse: IkkeFlyttesBegrunnelse | null,
+  ): Promise<SkalIkkeFlyttesSvar>;
 }
 
 /** Velges per forespørsel, siden mock-modus og miljø kan styres per kjøring (og i tester). */

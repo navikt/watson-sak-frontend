@@ -1,9 +1,14 @@
 export type Migreringskilde = "UTREDNING" | "SV" | "NKA_DAGPENGER" | "NKA_AAP";
 
-export type Migreringsstatus = "IKKE_PABEGYNT" | "UNDER_MIGRERING" | "FULLSTENDIG";
+export type Migreringsstatus =
+  | "IKKE_PABEGYNT"
+  | "UNDER_MIGRERING"
+  | "FULLSTENDIG"
+  | "SKAL_IKKE_FLYTTES";
 
 type MigreringFullfortType = "FLYTTET" | "ALLEREDE_FLYTTET";
 
+/** Statusene i filteret. «Skal ikke flyttes» har egen tabell og er ikke med her (TH-210). */
 export const MIGRERINGSSTATUSER: readonly Migreringsstatus[] = [
   "IKKE_PABEGYNT",
   "UNDER_MIGRERING",
@@ -14,7 +19,29 @@ export const statusEtikett: Record<Migreringsstatus, string> = {
   IKKE_PABEGYNT: "Ikke startet",
   UNDER_MIGRERING: "Under flytting",
   FULLSTENDIG: "Ferdig flyttet",
+  SKAL_IKKE_FLYTTES: "Skal ikke flyttes",
 };
+
+export type IkkeFlyttesBegrunnelse = "DUPLIKAT" | "FEILREGISTRERING" | "ANNET";
+
+export const IKKE_FLYTTES_BEGRUNNELSER: readonly IkkeFlyttesBegrunnelse[] = [
+  "DUPLIKAT",
+  "FEILREGISTRERING",
+  "ANNET",
+];
+
+export const ikkeFlyttesBegrunnelseEtikett: Record<IkkeFlyttesBegrunnelse, string> = {
+  DUPLIKAT: "Duplikat",
+  FEILREGISTRERING: "Feilregistrering",
+  ANNET: "Annet",
+};
+
+/** Hvorfor, av hvem og når saken ble markert som «Skal ikke flyttes». */
+export interface IkkeFlyttesMarkering {
+  begrunnelse: IkkeFlyttesBegrunnelse;
+  navIdent: string;
+  tidspunkt: string;
+}
 
 /** Kandidater uten lagret status regnes som ikke startet. */
 export function hentMigreringsstatus(kandidat: { migreringsstatus?: Migreringsstatus }) {
@@ -48,6 +75,8 @@ export interface MigreringKandidat {
   // Bare eksplisitt status fra et godkjent grunnlag. Sak opprettet betyr ikke ferdig migrert.
   migreringsstatus?: Migreringsstatus;
   fullfortType?: MigreringFullfortType | null;
+  /** Satt når `migreringsstatus` er `SKAL_IKKE_FLYTTES`. */
+  ikkeFlyttes?: IkkeFlyttesMarkering | null;
   kategori: MigreringKategori;
   navn: string;
   ansvar:
@@ -137,6 +166,8 @@ export const INGEN_MOTTAKERE: MigreringMottakere = {
 export interface MigreringLister {
   /** Egne kandidater. For ledere også ansattes, med personident når ansvaret er bekreftet. */
   liste: MigreringSide;
+  /** Saker markert som «Skal ikke flyttes», med samme visning og filtre for enhet og saksbehandler. */
+  skalIkkeFlyttes: MigreringSide;
   /** Valg til filtre og tildeling. Tom for andre enn ledere. */
   ansatteValg: MigreringAnsatt[];
   /** Valg til flytting på tvers av enheter. Tom for andre enn ledere. */
