@@ -404,7 +404,10 @@ export function SaksinformasjonKort({
                   </Select>
                 </div>
 
-                <div id={ankerIdForFelt("misbruktype")} className="w-full max-w-[500px] md:col-span-2">
+                <div
+                  id={ankerIdForFelt("misbruktype")}
+                  className="w-full max-w-[500px] md:col-span-2"
+                >
                   <UNSAFE_Combobox
                     label="Misbrukstype"
                     size="small"
