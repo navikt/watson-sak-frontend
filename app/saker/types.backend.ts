@@ -503,7 +503,6 @@ export const kontrollsakHendelseResponseObjectSchema = z.object({
   korrigert: z.boolean().optional(),
   /** Bare satt for SAK_STEG_KORRIGERT. Det nye steget står i `steg`. */
   korrigertFraSteg: kontrollsakStegSchema.nullable().optional(),
-  korrigeringBegrunnelse: z.string().nullable().optional(),
 });
 
 export const kontrollsakHendelseResponseSchema = z.preprocess(

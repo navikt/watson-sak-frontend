@@ -393,18 +393,19 @@ function leggTilStatushistorikk(
   }
 }
 
-/** Korrigering av stegbytter (TH-226). Snapshotet viser saken etter korrigeringen, som i backend. */
+/**
+ * Korrigering av stegbytter (TH-226). Snapshotet viser saken etter korrigeringen, som i backend. Historikken viser
+ * korrigeringen som utført av Team Holmes, uten begrunnelse.
+ */
 export function leggTilKorrigeringshendelse(
   state: MockState,
   sak: KontrollsakResponse,
-  metadata: Pick<
-    SakHendelse,
-    "korrigertFraSteg" | "korrigeringBegrunnelse" | "berortSaksbehandlerNavn" | "opprettetAvNavn"
-  >,
+  metadata: Pick<SakHendelse, "korrigertFraSteg" | "berortSaksbehandlerNavn">,
 ): SakHendelse {
   return leggTilBackendHendelse(state, String(sak.id), "SAK_STEG_KORRIGERT", {
     ...lagSnapshotFraKontrollsak(sak),
     beskrivelse: null,
+    opprettetAvNavn: "Team Holmes",
     ...metadata,
   });
 }

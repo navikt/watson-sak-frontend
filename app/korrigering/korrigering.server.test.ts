@@ -213,8 +213,8 @@ describe("korrigering loader og action", () => {
     expect(korrigering).toMatchObject({
       korrigertFraSteg: "STRAFFERETTSLIG_VURDERING",
       steg: "UTREDNING",
-      korrigeringBegrunnelse: "Flyttet ved en feil",
       berortSaksbehandlerNavn: "Z123456",
+      opprettetAvNavn: "Team Holmes",
     });
     expect(resultat).toMatchObject({
       korrigering: { korrigeringHendelseId: korrigering?.hendelseId },

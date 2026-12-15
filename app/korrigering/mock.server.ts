@@ -202,7 +202,6 @@ export function forhandsvisMockKorrigering(request: Request, skjema: Korrigering
 export function mockKorriger(
   request: Request,
   skjema: Korrigeringsskjema,
-  opprettetAvNavn: string,
 ): Korrigering | Korrigeringsavvisning {
   const plan = planlegg(request, skjema);
   if ("avvist" in plan) return plan;
@@ -228,9 +227,7 @@ export function mockKorriger(
   for (const hendelse of korrigerteHendelser) hendelse.korrigert = true;
   const hendelse = leggTilKorrigeringshendelse(hentMockState(request), sak, {
     korrigertFraSteg: korrigering.fraSteg,
-    korrigeringBegrunnelse: skjema.begrunnelse,
     berortSaksbehandlerNavn: skjema.meldtAvNavIdent,
-    opprettetAvNavn,
   });
   return { ...korrigering, korrigeringHendelseId: hendelse.hendelseId };
 }
