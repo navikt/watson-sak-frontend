@@ -52,23 +52,24 @@ test.describe("Flytt fra Access for leder", () => {
     await expect(page.getByRole("row", { name: /700002/ })).toHaveCount(0);
   });
 
-  test("tilbyr Endre tildeling bare på saker som ikke er startet", async ({ page }) => {
-    await expect(
-      page.getByRole("button", { name: "Endre tildeling for PID 700002" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Endre tildeling for PID 100388" }),
-    ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Endre tildeling for PID 700001" })).toHaveCount(
-      0,
-    );
-    await expect(page.getByRole("button", { name: "Endre tildeling for PID 700003" })).toHaveCount(
-      0,
-    );
+  test("samler handlingene i en meny bare på saker som ikke er startet", async ({ page }) => {
+    for (const pid of ["700002", "100388"]) {
+      await expect(page.getByRole("button", { name: `Handlinger for PID ${pid}` })).toBeVisible();
+    }
+    for (const pid of ["700001", "700003"]) {
+      await expect(page.getByRole("button", { name: `Handlinger for PID ${pid}` })).toHaveCount(0);
+    }
+    await page.getByRole("button", { name: "Handlinger for PID 700002" }).click();
+    await expect(page.getByRole("menuitem")).toHaveText([
+      "Allerede flyttet",
+      "Skal ikke flyttes",
+      "Endre tildeling",
+    ]);
   });
 
   test("lar lederen flytte en sak til en annen saksbehandler", async ({ page }) => {
-    await page.getByRole("button", { name: "Endre tildeling for PID 700002" }).click();
+    await page.getByRole("button", { name: "Handlinger for PID 700002" }).click();
+    await page.getByRole("menuitem", { name: "Endre tildeling" }).click();
     const dialog = page.getByRole("dialog", {
       name: "Endre tildeling for PID 700002",
     });
@@ -82,7 +83,8 @@ test.describe("Flytt fra Access for leder", () => {
   });
 
   test("lar lederen flytte en sak til en saksbehandler i en annen enhet", async ({ page }) => {
-    await page.getByRole("button", { name: "Endre tildeling for PID 700002" }).click();
+    await page.getByRole("button", { name: "Handlinger for PID 700002" }).click();
+    await page.getByRole("menuitem", { name: "Endre tildeling" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Enhet").selectOption({ label: "Nord" });
     await dialog.getByRole("combobox", { name: "Ny saksbehandler" }).fill("Nora");
@@ -95,7 +97,8 @@ test.describe("Flytt fra Access for leder", () => {
   });
 
   test("lar lederen tildele sin egen sak til en ansatt", async ({ page }) => {
-    await page.getByRole("button", { name: "Endre tildeling for PID 100388" }).click();
+    await page.getByRole("button", { name: "Handlinger for PID 100388" }).click();
+    await page.getByRole("menuitem", { name: "Endre tildeling" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Enhet").selectOption({ label: "Vest" });
     await dialog.getByRole("combobox", { name: "Ny saksbehandler" }).fill("Vilde");

@@ -1,12 +1,12 @@
-import { InboxDownIcon } from "@navikt/aksel-icons";
+import { InboxDownIcon, MenuElipsisHorizontalIcon } from "@navikt/aksel-icons";
 import {
+  ActionMenu,
   Alert,
   BodyShort,
   Box,
   Button,
   Chips,
   Heading,
-  HGrid,
   HStack,
   Modal,
   Pagination,
@@ -18,6 +18,7 @@ import {
 } from "@navikt/ds-react";
 import { Fragment, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Form, Link, useFetcher, useSearchParams } from "react-router";
+import { ResponsivtSidepanel } from "~/layout/ResponsivtSidepanel";
 import { RouteConfig } from "~/routeConfig";
 import { getSaksreferanse } from "~/saker/id";
 import { formaterFødselsnummer } from "~/utils/string-utils";
@@ -86,8 +87,22 @@ export function MigreringInnhold({ lister }: { lister: MigreringLister }) {
           Flytt fra Access
         </HStack>
       </Heading>
-      <HGrid columns={{ xs: 1, lg: "minmax(0, 1fr) 280px" }} gap="space-24">
-        <div className="flex min-w-0 flex-col gap-6 lg:order-1 order-2">
+      <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:gap-8">
+        <ResponsivtSidepanel
+          tittel="Filtrer saker"
+          knappetekst="Filtre"
+          antallAktive={
+            lister.filter.status.length +
+            (erLeder && lister.filter.enhet ? 1 : 0) +
+            (erLeder && lister.filter.ansvarlig ? 1 : 0)
+          }
+          role="group"
+          aria-label="Filtrer saker"
+          className="xl:order-last xl:w-[280px] xl:shrink-0"
+        >
+          <Filterpanel lister={lister} />
+        </ResponsivtSidepanel>
+        <div className="flex min-w-0 flex-1 flex-col gap-6 xl:order-first">
           {lister.utilgjengelig && (
             <Alert variant="warning" size="small">
               Vi fikk ikke hentet hele listen. Det kan mangle saker. Prøv igjen om litt.
@@ -123,8 +138,7 @@ export function MigreringInnhold({ lister }: { lister: MigreringLister }) {
             {kunngjøring}
           </div>
         </div>
-        <Filterpanel lister={lister} />
-      </HGrid>
+      </div>
     </div>
   );
 }
@@ -220,45 +234,19 @@ function Kandidatliste({
                     {erLeder && (
                       <Table.DataCell>{k.ansvarligNavn ?? k.ansvar.navIdent ?? "–"}</Table.DataCell>
                     )}
-                    <Table.DataCell>
+                    <Table.DataCell align="right">
                       {hentMigreringsstatus(k) === "IKKE_PABEGYNT" && (
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            type="button"
-                            data-rad-handling
-                            variant="secondary"
-                            size="small"
-                            aria-label={`Marker PID ${k.legacyPid} som allerede flyttet`}
-                            onClick={() => setMarkerAlleredeFlyttet(k)}
-                          >
-                            Allerede flyttet
-                          </Button>
-                          <Button
-                            type="button"
-                            data-rad-handling
-                            variant="secondary"
-                            size="small"
-                            aria-label={`Marker PID ${k.legacyPid} som skal ikke flyttes`}
-                            onClick={() => setSkalIkkeFlyttes(k)}
-                          >
-                            Skal ikke flyttes
-                          </Button>
-                          {erLeder &&
-                            mottakerValg.mottakere.some(
-                              (a) => a.navIdent !== k.ansvar.navIdent,
-                            ) && (
-                              <Button
-                                type="button"
-                                data-rad-handling
-                                variant="secondary"
-                                size="small"
-                                aria-label={`Endre tildeling for PID ${k.legacyPid}`}
-                                onClick={() => setEndrer(k)}
-                              >
-                                Endre tildeling
-                              </Button>
-                            )}
-                        </div>
+                        <Radhandlinger
+                          kandidat={k}
+                          somMeny={erLeder}
+                          kanEndreTildeling={
+                            erLeder &&
+                            mottakerValg.mottakere.some((a) => a.navIdent !== k.ansvar.navIdent)
+                          }
+                          onAlleredeFlyttet={() => setMarkerAlleredeFlyttet(k)}
+                          onSkalIkkeFlyttes={() => setSkalIkkeFlyttes(k)}
+                          onEndreTildeling={() => setEndrer(k)}
+                        />
                       )}
                     </Table.DataCell>
                   </Table.Row>
@@ -296,6 +284,74 @@ function Kandidatliste({
         />
       )}
     </>
+  );
+}
+
+/**
+ * Handlingene på en sak som ikke er startet. Ledere har opptil tre handlinger og får dem samlet i en meny
+ * bak «…». Saksbehandlere har to og får dem som knapper. Menyknappen har ikke `data-rad-handling`, så et klikk
+ * i raden starter flyttingen i stedet for å åpne menyen.
+ */
+function Radhandlinger({
+  kandidat: k,
+  somMeny,
+  kanEndreTildeling,
+  onAlleredeFlyttet,
+  onSkalIkkeFlyttes,
+  onEndreTildeling,
+}: {
+  kandidat: MigreringKandidat;
+  somMeny: boolean;
+  kanEndreTildeling: boolean;
+  onAlleredeFlyttet: () => void;
+  onSkalIkkeFlyttes: () => void;
+  onEndreTildeling: () => void;
+}) {
+  if (somMeny) {
+    return (
+      <ActionMenu>
+        <ActionMenu.Trigger>
+          <Button
+            type="button"
+            variant="tertiary-neutral"
+            size="small"
+            icon={<MenuElipsisHorizontalIcon aria-hidden />}
+            aria-label={`Handlinger for PID ${k.legacyPid}`}
+          />
+        </ActionMenu.Trigger>
+        <ActionMenu.Content align="end">
+          <ActionMenu.Item onSelect={onAlleredeFlyttet}>Allerede flyttet</ActionMenu.Item>
+          <ActionMenu.Item onSelect={onSkalIkkeFlyttes}>Skal ikke flyttes</ActionMenu.Item>
+          {kanEndreTildeling && (
+            <ActionMenu.Item onSelect={onEndreTildeling}>Endre tildeling</ActionMenu.Item>
+          )}
+        </ActionMenu.Content>
+      </ActionMenu>
+    );
+  }
+  return (
+    <div className="flex flex-wrap justify-end gap-2">
+      <Button
+        type="button"
+        data-rad-handling
+        variant="secondary"
+        size="small"
+        aria-label={`Marker PID ${k.legacyPid} som allerede flyttet`}
+        onClick={onAlleredeFlyttet}
+      >
+        Allerede flyttet
+      </Button>
+      <Button
+        type="button"
+        data-rad-handling
+        variant="secondary"
+        size="small"
+        aria-label={`Marker PID ${k.legacyPid} som skal ikke flyttes`}
+        onClick={onSkalIkkeFlyttes}
+      >
+        Skal ikke flyttes
+      </Button>
+    </div>
   );
 }
 
@@ -482,7 +538,7 @@ function Filterpanel({ lister }: { lister: MigreringLister }) {
   const saksbehandlere = ansatteValg.filter((a) => !filter.enhet || a.enhetId === filter.enhet);
 
   return (
-    <VStack gap="space-16" className="lg:order-2 order-1" align="stretch">
+    <VStack gap="space-16" align="stretch">
       {erLeder && (
         <>
           <Select
