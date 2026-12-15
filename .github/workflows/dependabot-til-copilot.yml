@@ -1,0 +1,101 @@
+# Når CI feiler på en Dependabot-PR, lager denne workflowen et issue og gir det
+# til Copilot coding agent. Agenten oppdaterer avhengigheten fra main, retter
+# breaking changes og lager en ny PR. Et menneske merger.
+#
+# Krever repo-secret COPILOT_TILDELING_TOKEN: fine-grained PAT med
+# metadata:read og actions, contents, issues, pull requests: read/write.
+# GITHUB_TOKEN kan ikke tildele issues til Copilot.
+#
+# Sikkerhet: Workflowen sjekker aldri ut kode fra PR-en. PR-tittel og branch
+# sendes via env og jq, aldri rett inn i shell.
+name: Dependabot til Copilot
+
+on:
+  workflow_run:
+    workflows: ["Verifiser kodekvalitet"]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: dependabot-til-copilot-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  tildel:
+    name: Gi feilende Dependabot-PR til Copilot
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: read
+    steps:
+      - name: Lag issue og tildel Copilot
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TILDELING_TOKEN: ${{ secrets.COPILOT_TILDELING_TOKEN }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          KJORING_URL: ${{ github.event.workflow_run.html_url }}
+          VERIFISER: pnpm verify
+        run: |
+          set -euo pipefail
+          ETIKETT="dependabot-copilot"
+
+          PR=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number,title,url --jq '.[0] // empty')
+          if [ -z "$PR" ]; then
+            echo "Fant ingen åpen PR for branchen. Hopper over."
+            exit 0
+          fi
+          NUMMER=$(jq -r .number <<<"$PR")
+          TITTEL=$(jq -r .title <<<"$PR")
+          PR_URL=$(jq -r .url <<<"$PR")
+
+          gh label create "$ETIKETT" --repo "$REPO" --color 0366d6 \
+            --description "Dependabot-PR med feilende CI, gitt til Copilot" 2>/dev/null || true
+
+          # Ett issue per Dependabot-PR. Nye CI-feil på samme PR lager ikke flere.
+          if gh issue list --repo "$REPO" --label "$ETIKETT" --state all --search "\"Dependabot #$NUMMER\" in:title" \
+               --json number --jq 'length' | grep -qv '^0$'; then
+            echo "Issue for Dependabot #$NUMMER finnes allerede. Hopper over."
+            exit 0
+          fi
+
+          BESKRIVELSE=$(jq -rn --arg tittel "$TITTEL" --arg pr "$PR_URL" --arg nr "$NUMMER" \
+            --arg kjoring "$KJORING_URL" --arg verifiser "$VERIFISER" '
+          [
+            "Dependabot-PR \($pr) (\($tittel)) feiler i CI: \($kjoring)",
+            "",
+            "## Oppgave",
+            "1. Lag en ny branch fra `main` og gjør samme versjonsoppdatering som Dependabot-PR-en.",
+            "2. Les endringsloggen og eventuell migreringsguide for pakken. Rett koden etter breaking changes.",
+            "3. Kjør `\($verifiser)` til alt er grønt.",
+            "",
+            "## Regler",
+            "- Ikke slett, hopp over eller svekk tester. Ikke senk dekningskrav.",
+            "- Ikke skjul feil med `@ts-ignore`, `@ts-expect-error`, `@Suppress`, `any` eller lignende.",
+            "- Ikke rør auth, tilgangskontroll eller logging av persondata utover det oppdateringen krever.",
+            "- Får du det ikke til, lag likevel PR som utkast og forklar hva som står igjen.",
+            "",
+            "## PR-beskrivelse",
+            "- Skriv `Erstatter #\($nr)`.",
+            "- List hver breaking change du rettet, med lenke til endringsloggen.",
+            "- Skriv hvilke kommandoer du kjørte og resultatet."
+          ] | join("\n")')
+
+          ISSUE_URL=$(gh issue create --repo "$REPO" --label "$ETIKETT" \
+            --title "Rett breaking changes fra Dependabot #$NUMMER: $TITTEL" --body "$BESKRIVELSE")
+          ISSUE_NR="${ISSUE_URL##*/}"
+          echo "Laget $ISSUE_URL"
+
+          jq -n --arg repo "$REPO" '{
+            assignees: ["copilot-swe-agent[bot]"],
+            agent_assignment: { target_repo: $repo, base_branch: "main" }
+          }' | GH_TOKEN="$TILDELING_TOKEN" gh api --method POST \
+            -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" \
+            "/repos/$REPO/issues/$ISSUE_NR/assignees" --input - >/dev/null
+          echo "Tildelt Copilot"
