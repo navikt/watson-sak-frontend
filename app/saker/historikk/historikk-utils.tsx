@@ -427,7 +427,6 @@ export function hendelseBeskrivelse(
     return [
       hendelse.korrigertFraSteg && `Fra: ${formaterSteg(hendelse.korrigertFraSteg)}`,
       hendelse.steg && `Til: ${formaterSteg(hendelse.steg)}`,
-      hendelse.korrigeringBegrunnelse && `Begrunnelse: ${hendelse.korrigeringBegrunnelse}`,
       hendelse.berortSaksbehandlerNavn &&
         `Feilen ble meldt av: ${hendelse.berortSaksbehandlerNavn}`,
     ]

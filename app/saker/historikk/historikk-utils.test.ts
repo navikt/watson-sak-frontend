@@ -714,18 +714,17 @@ describe("nye historikktekster", () => {
     expect(hendelseBeskrivelse(lagret)).toBeNull();
   });
 
-  it("viser korrigering med steg, begrunnelse og hvem som meldte feilen", () => {
+  it("viser korrigering med steg og hvem som meldte feilen, uten begrunnelse", () => {
     const hendelse = lagHendelse({
       hendelsesType: "SAK_STEG_KORRIGERT",
       korrigertFraSteg: "STRAFFERETTSLIG_VURDERING",
       steg: "FORVALTNING",
-      korrigeringBegrunnelse: "Flyttet ved en feil",
       berortSaksbehandlerNavn: "Kari Nordmann",
     });
 
     expect(hendelseTittel(hendelse)).toBe("Steg korrigert");
     expect(hendelseBeskrivelse(hendelse)).toBe(
-      "Fra: Strafferettslig vurdering\nTil: Forvaltning\nBegrunnelse: Flyttet ved en feil\nFeilen ble meldt av: Kari Nordmann",
+      "Fra: Strafferettslig vurdering\nTil: Forvaltning\nFeilen ble meldt av: Kari Nordmann",
     );
   });
 

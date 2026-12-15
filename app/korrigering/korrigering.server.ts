@@ -75,7 +75,7 @@ export async function loader({ request }: Route.LoaderArgs): Promise<LoaderData>
 }
 
 export async function action({ request }: Route.ActionArgs) {
-  const bruker = await krevKorrigeringstilgang(request);
+  await krevKorrigeringstilgang(request);
   const formData = await request.formData();
   const handling = formData.get("handling");
   if (handling !== "forhandsvis" && handling !== "korriger") {
@@ -93,7 +93,7 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   try {
-    const svar = await utfør(request, handling, skjema.data, bruker.name);
+    const svar = await utfør(request, handling, skjema.data);
     const resultat: KorrigeringActionData = erAvvisning(svar)
       ? { type: "feil", melding: svar.melding }
       : handling === "forhandsvis"
@@ -109,12 +109,11 @@ async function utfør(
   request: Request,
   handling: "forhandsvis" | "korriger",
   skjema: Korrigeringsskjema,
-  innloggetNavn: string,
 ) {
   if (skalBrukeMockdata) {
     return handling === "forhandsvis"
       ? forhandsvisMockKorrigering(request, skjema)
-      : mockKorriger(request, skjema, innloggetNavn);
+      : mockKorriger(request, skjema);
   }
   const token = await getBackendOboToken(request);
   return handling === "forhandsvis"

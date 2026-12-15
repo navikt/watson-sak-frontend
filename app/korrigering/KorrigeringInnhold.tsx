@@ -180,7 +180,7 @@ function Saksgrunnlag({
             </RadioGroup>
             <Textarea
               label="Begrunnelse"
-              description="Vises i sakshistorikken for alle som har tilgang til saken."
+              description="Lagres på saken, men vises ikke i sakshistorikken. Historikken viser korrigeringen som utført av Team Holmes."
               name="begrunnelse"
               maxLength={BEGRUNNELSE_MAKS_LENGDE}
               error={valideringsfeil.begrunnelse}
