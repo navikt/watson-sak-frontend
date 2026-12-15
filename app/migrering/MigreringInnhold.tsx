@@ -1,4 +1,4 @@
-import { InboxDownIcon, MenuElipsisHorizontalIcon } from "@navikt/aksel-icons";
+import { InboxDownIcon } from "@navikt/aksel-icons";
 import {
   ActionMenu,
   Alert,
@@ -68,6 +68,8 @@ function delIGrupper(kandidater: MigreringKandidat[], egenNavIdent: string | und
 }
 
 function klikkRad(event: MouseEvent<HTMLTableRowElement>) {
+  // React sender klikk fra portaler (ActionMenu, Modal) videre til raden selv om elementet ligger utenfor den i DOM-en.
+  if (!event.currentTarget.contains(event.target as Node)) return;
   if ((event.target as HTMLElement).closest("a, button, input, select")) return;
   event.currentTarget
     .querySelector<HTMLElement>("a[href], button[type='submit'], button[data-rad-handling]")
@@ -289,7 +291,7 @@ function Kandidatliste({
 
 /**
  * Handlingene på en sak som ikke er startet. Ledere har opptil tre handlinger og får dem samlet i en meny
- * bak «…». Saksbehandlere har to og får dem som knapper. Menyknappen har ikke `data-rad-handling`, så et klikk
+ * bak «Handlinger». Saksbehandlere har to og får dem som knapper. Menyknappen har ikke `data-rad-handling`, så et klikk
  * i raden starter flyttingen i stedet for å åpne menyen.
  */
 function Radhandlinger({
@@ -313,11 +315,12 @@ function Radhandlinger({
         <ActionMenu.Trigger>
           <Button
             type="button"
-            variant="tertiary-neutral"
+            variant="secondary"
             size="small"
-            icon={<MenuElipsisHorizontalIcon aria-hidden />}
             aria-label={`Handlinger for PID ${k.legacyPid}`}
-          />
+          >
+            Handlinger
+          </Button>
         </ActionMenu.Trigger>
         <ActionMenu.Content align="end">
           <ActionMenu.Item onSelect={onAlleredeFlyttet}>Allerede flyttet</ActionMenu.Item>

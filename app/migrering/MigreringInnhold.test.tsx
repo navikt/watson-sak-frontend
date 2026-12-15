@@ -121,6 +121,7 @@ function renderSide(
   tildelingsSvar: unknown = { ok: true },
 ) {
   const tildel = vi.fn(async () => tildelingsSvar);
+  const forhåndsutfyll = vi.fn(() => null);
   const Stub = createRoutesStub([
     {
       path: "/migrering",
@@ -132,10 +133,10 @@ function renderSide(
       ),
       action: tildel,
     },
-    { path: "/api/registrer-sak/forhåndsutfyll", action: () => null },
+    { path: "/api/registrer-sak/forhåndsutfyll", action: forhåndsutfyll },
     { path: "/saker/:sakId", Component: () => <div>Saksdetaljer</div> },
   ]);
-  return { ...render(<Stub initialEntries={[url]} />), tildel };
+  return { ...render(<Stub initialEntries={[url]} />), tildel, forhåndsutfyll };
 }
 
 beforeAll(() => {
@@ -447,6 +448,23 @@ describe("MigreringInnhold", () => {
       expect(valg).toEqual(["Allerede flyttet", "Skal ikke flyttes", "Endre tildeling"]);
     });
 
+    it("starter ikke flyttingen når lederen velger i menyen på en egen sak", async () => {
+      const { forhåndsutfyll } = renderLeder();
+
+      await velgIMeny("100245", "Skal ikke flyttes");
+
+      expect(await screen.findByRole("radio", { name: "Duplikat" })).not.toBeNull();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(forhåndsutfyll).not.toHaveBeenCalled();
+    });
+
+    it("menyknappen er en sekundærknapp med teksten Handlinger", () => {
+      renderLeder();
+
+      const knapp = screen.getByRole("button", { name: "Handlinger for PID 100245" });
+      expect(knapp.textContent).toBe("Handlinger");
+    });
+
     it("åpner «Skal ikke flyttes» fra menyen", async () => {
       renderLeder();
 
@@ -664,6 +682,10 @@ describe("MigreringInnhold", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Bekreft" }));
 
       expect(await screen.findByText("Du må velge en begrunnelse")).not.toBeNull();
+      for (const navn of ["Duplikat", "Feilregistrering", "Allerede flyttet"]) {
+        expect(screen.getByRole("radio", { name: navn })).not.toBeNull();
+      }
+      expect(screen.getAllByRole("radio")).toHaveLength(3);
       expect(tildel).not.toHaveBeenCalled();
     });
 
@@ -701,7 +723,7 @@ describe("MigreringInnhold", () => {
       fireEvent.click(
         screen.getByRole("button", { name: "Marker PID 100245 som skal ikke flyttes" }),
       );
-      fireEvent.click(await screen.findByRole("radio", { name: "Annet" }));
+      fireEvent.click(await screen.findByRole("radio", { name: "Allerede flyttet" }));
       fireEvent.click(screen.getByRole("button", { name: "Bekreft" }));
 
       expect(await screen.findByText(/allerede påbegynt, flyttet eller markert/)).not.toBeNull();
