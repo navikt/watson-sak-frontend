@@ -6,6 +6,7 @@ import { logger } from "~/logging/logging";
 import { sti } from "~/saker/sti-param.server";
 import {
   MIGRERING_SIDESTORRELSE,
+  type IkkeFlyttesBegrunnelse,
   type MigreringAnsatt,
   type MigreringKandidat,
   type MigreringMottakere,
@@ -43,8 +44,17 @@ const kandidatSchema = z.object({
   begrunnelse: z.string(),
   grunnlag: z.array(z.object({ felt: z.string(), verdi: z.string().nullable() })),
   alleredeMigrertTilKontrollsakId: z.number().nullable(),
-  migreringsstatus: z.enum(["IKKE_PABEGYNT", "UNDER_MIGRERING", "FULLSTENDIG"]).nullish(),
+  migreringsstatus: z
+    .enum(["IKKE_PABEGYNT", "UNDER_MIGRERING", "FULLSTENDIG", "SKAL_IKKE_FLYTTES"])
+    .nullish(),
   fullfortType: z.enum(["FLYTTET", "ALLEREDE_FLYTTET"]).nullish(),
+  ikkeFlyttes: z
+    .object({
+      begrunnelse: z.enum(["DUPLIKAT", "FEILREGISTRERING", "ANNET"]),
+      navIdent: z.string(),
+      tidspunkt: z.string(),
+    })
+    .nullish(),
   hentetTidspunkt: z.string(),
   personIdent: z.string().nullable(),
 });
@@ -154,6 +164,7 @@ export async function hentMigreringsliste(
     alleredeMigrertTilKontrollsakId: k.alleredeMigrertTilKontrollsakId,
     migreringsstatus: k.migreringsstatus ?? undefined,
     fullfortType: k.fullfortType ?? null,
+    ikkeFlyttes: k.ikkeFlyttes ?? null,
     hentetTidspunkt: k.hentetTidspunkt,
     personIdent: k.personIdent,
   }));
@@ -260,4 +271,39 @@ export async function tildelMigreringskandidat(
     logger.error("Kunne ikke tildele migreringskandidat", { status: response.status });
     throw new Response("Kunne ikke endre tildeling", { status: response.status });
   }
+}
+
+export type SkalIkkeFlyttesSvar = { ok: true } | { ok: false; status: 404 | 409 | "feil" };
+
+/**
+ * Markerer en kandidat som «Skal ikke flyttes» (`begrunnelse` satt) eller angrer markeringen (`null`).
+ * Backend avgjør om innlogget er ansvarlig eller leder for ansvarlig.
+ */
+export async function endreSkalIkkeFlyttes(
+  request: Request,
+  kandidatId: string,
+  begrunnelse: IkkeFlyttesBegrunnelse | null,
+): Promise<SkalIkkeFlyttesSvar> {
+  if (!BACKEND_API_URL) throw new Error("Mangler lokal backend-url for migreringslisten.");
+  const token = await getBackendOboToken(request);
+  const response = await fetch(
+    `${BACKEND_API_URL}${sti`/api/v1/migrering/kandidater/${kandidatId}/skal-ikke-flyttes`}`,
+    begrunnelse
+      ? {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ begrunnelse }),
+        }
+      : { method: "DELETE", headers: { Authorization: `Bearer ${token}` } },
+  );
+  if (response.ok) return { ok: true };
+  kastHvisUtlogget(response);
+  logger.error("Kunne ikke endre «Skal ikke flyttes» på migreringskandidat", {
+    status: response.status,
+  });
+  if (response.status >= 500) throw response;
+  return {
+    ok: false,
+    status: response.status === 404 || response.status === 409 ? response.status : "feil",
+  };
 }

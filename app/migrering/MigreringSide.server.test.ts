@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   ansatte: vi.fn(),
   mottakere: vi.fn(),
   tildel: vi.fn(),
+  skalIkkeFlyttes: vi.fn(),
 }));
 vi.mock("~/config/env.server", () => ({
   get skalBrukeMockdata() {
@@ -49,6 +50,7 @@ vi.mock("./api.server", () => ({
   hentMigreringsAnsatte: mocks.ansatte,
   hentMigreringsMottakere: mocks.mottakere,
   tildelMigreringskandidat: mocks.tildel,
+  endreSkalIkkeFlyttes: mocks.skalIkkeFlyttes,
 }));
 
 import { action, lesFilter, loader } from "./MigreringSide.server";
@@ -132,8 +134,11 @@ describe("Migreringsprototypens loader", () => {
 
       const resultat = await loader(argumenter);
 
-      expect(mocks.backend).toHaveBeenCalledTimes(1);
+      expect(mocks.backend).toHaveBeenCalledTimes(2);
       expect(mocks.backend).toHaveBeenCalledWith(argumenter.request, "MINE", 1, 20, { status: [] });
+      expect(mocks.backend).toHaveBeenCalledWith(argumenter.request, "MINE", 1, 20, {
+        status: ["SKAL_IKKE_FLYTTES"],
+      });
       expect(mocks.kandidater).not.toHaveBeenCalled();
       expect(resultat.liste.kandidater.map((k) => k.kandidatId)).toEqual(["UTREDNING:100245"]);
       expect(resultat.utilgjengelig).toBe(false);
@@ -148,8 +153,12 @@ describe("Migreringsprototypens loader", () => {
 
     const resultat = await loader(args());
 
-    expect(mocks.backend).toHaveBeenCalledTimes(1);
+    expect(mocks.backend).toHaveBeenCalledTimes(2);
     expect(mocks.backend).toHaveBeenCalledWith(expect.anything(), "ALLE", 1, 20, ingenFilter);
+    expect(mocks.backend).toHaveBeenCalledWith(expect.anything(), "ALLE", 1, 20, {
+      ...ingenFilter,
+      status: ["SKAL_IKKE_FLYTTES"],
+    });
     expect(mocks.ansatte).toHaveBeenCalledTimes(1);
     expect(mocks.mottakere).toHaveBeenCalledTimes(1);
     expect(resultat.liste.kandidater).toHaveLength(1);
@@ -226,11 +235,12 @@ describe("Migreringsprototypens loader", () => {
     mocks.miljø = "local-backend";
     mocks.mockmodus = false;
     mocks.bruker.mockResolvedValue({ navIdent: "L999999", erLeder: false });
-    mocks.backend.mockRejectedValueOnce(new Response(null, { status: 502 }));
+    mocks.backend.mockRejectedValue(new Response(null, { status: 502 }));
 
     const resultat = await loader(args());
     expect(resultat).toEqual({
       liste: tomSide,
+      skalIkkeFlyttes: tomSide,
       ansatteValg: [],
       mottakerValg: { enheter: [], mottakere: [] },
       filter: ingenFilter,
@@ -546,5 +556,67 @@ describe("tildelingsaction", () => {
   it("stenger tildeling i local-dev", async () => {
     mocks.miljø = "local-dev";
     await expect(action(skjema(gyldig))).rejects.toMatchObject({ init: { status: 404 } });
+  });
+});
+
+describe("Skal ikke flyttes-action", () => {
+  function skjema(verdier: Record<string, string>) {
+    const body = new FormData();
+    for (const [navn, verdi] of Object.entries(verdier)) body.set(navn, verdi);
+    return {
+      request: new Request("http://localhost/migrering", { method: "POST", body }),
+      params: {},
+      context: {},
+    } as Parameters<typeof action>[0];
+  }
+
+  beforeEach(() => {
+    mocks.miljø = "local-backend";
+    mocks.mockmodus = false;
+    mocks.skalIkkeFlyttes.mockResolvedValue({ ok: true });
+  });
+
+  it("krever gyldig begrunnelse og kandidat-ID før backend kalles", async () => {
+    for (const verdier of [
+      { intent: "skal-ikke-flyttes", kandidatId: "UTREDNING:1" } as Record<string, string>,
+      { intent: "skal-ikke-flyttes", kandidatId: "UTREDNING:1", begrunnelse: "FRITEKST" },
+      { intent: "skal-ikke-flyttes", kandidatId: "UTREDNING:abc", begrunnelse: "DUPLIKAT" },
+      { intent: "angre-skal-ikke-flyttes", kandidatId: "ANNET:1" },
+    ]) {
+      expect(await action(skjema(verdier))).toMatchObject({ init: { status: 400 } });
+    }
+    expect(mocks.skalIkkeFlyttes).not.toHaveBeenCalled();
+  });
+
+  it("sender markering og angring til backend, som avgjør tilgangen", async () => {
+    const marker = skjema({
+      intent: "skal-ikke-flyttes",
+      kandidatId: "UTREDNING:1",
+      begrunnelse: "DUPLIKAT",
+    });
+    expect(await action(marker)).toEqual({
+      ok: true,
+      intent: "skal-ikke-flyttes",
+      kandidatId: "UTREDNING:1",
+    });
+    expect(mocks.skalIkkeFlyttes).toHaveBeenCalledWith(marker.request, "UTREDNING:1", "DUPLIKAT");
+
+    const angre = skjema({ intent: "angre-skal-ikke-flyttes", kandidatId: "UTREDNING:1" });
+    await action(angre);
+    expect(mocks.skalIkkeFlyttes).toHaveBeenLastCalledWith(angre.request, "UTREDNING:1", null);
+  });
+
+  it("gir statusen videre ved avslag og svarer teknisk ved serverfeil", async () => {
+    mocks.skalIkkeFlyttes.mockResolvedValueOnce({ ok: false, status: 409 });
+    expect(
+      await action(
+        skjema({ intent: "skal-ikke-flyttes", kandidatId: "UTREDNING:1", begrunnelse: "ANNET" }),
+      ),
+    ).toEqual({ ok: false, intent: "skal-ikke-flyttes", status: 409 });
+
+    mocks.skalIkkeFlyttes.mockRejectedValueOnce(new Response(null, { status: 502 }));
+    expect(
+      await action(skjema({ intent: "angre-skal-ikke-flyttes", kandidatId: "UTREDNING:1" })),
+    ).toMatchObject({ data: { ok: false, teknisk: true }, init: { status: 500 } });
   });
 });

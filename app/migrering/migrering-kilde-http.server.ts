@@ -7,6 +7,7 @@ import { BACKEND_API_URL, env } from "~/config/env.server";
 import { logger } from "~/logging/logging";
 import { sti } from "~/saker/sti-param.server";
 import {
+  endreSkalIkkeFlyttes,
   hentMigreringsAnsatte,
   hentMigreringsliste,
   hentMigreringsMottakere,
@@ -126,28 +127,38 @@ async function hentMottakerValg(request: Request): Promise<MigreringMottakere | 
 /** Åpne miljøer kaller det beskyttede migrerings-API-et. */
 export function httpMigreringKilde(request: Request): MigreringKilde {
   return {
-    async hentLister({ side, filter }) {
+    async hentLister({ side, ikkeFlyttesSide, filter }) {
       if (!migreringErÅpen(env.ENVIRONMENT)) {
         throw new Response("Migreringslisten er ikke tilgjengelig", { status: 404 });
       }
       const bruker = await hentInnloggetBruker({ request });
       const backendFilter: Migreringsfilter = filter;
       // Uavhengige, potensielt trege kall: hent parallelt så svartiden ikke blir summen.
-      const [liste, ansatteValg, mottakerValg] = await Promise.all([
+      const visning = bruker.erLeder ? "ALLE" : "MINE";
+      const ikkeFlyttesFilter: Migreringsfilter = bruker.erLeder
+        ? { ...backendFilter, status: ["SKAL_IKKE_FLYTTES"] }
+        : { status: ["SKAL_IKKE_FLYTTES"] };
+      const [liste, skalIkkeFlyttes, ansatteValg, mottakerValg] = await Promise.all([
         bruker.erLeder
           ? hentListe(request, "ALLE", side, backendFilter)
           : hentListe(request, "MINE", side, { status: filter.status }),
+        hentListe(request, visning, ikkeFlyttesSide, ikkeFlyttesFilter),
         bruker.erLeder ? hentAnsatteValg(request) : Promise.resolve([]),
         bruker.erLeder ? hentMottakerValg(request) : Promise.resolve(INGEN_MOTTAKERE),
       ]);
       return {
         liste: liste.side,
+        skalIkkeFlyttes: skalIkkeFlyttes.side,
         ansatteValg: ansatteValg ?? [],
         mottakerValg: mottakerValg ?? INGEN_MOTTAKERE,
         filter,
         erLeder: bruker.erLeder,
         egenNavIdent: bruker.navIdent,
-        utilgjengelig: liste.utilgjengelig || ansatteValg === null || mottakerValg === null,
+        utilgjengelig:
+          liste.utilgjengelig ||
+          skalIkkeFlyttes.utilgjengelig ||
+          ansatteValg === null ||
+          mottakerValg === null,
       };
     },
 
@@ -205,6 +216,13 @@ export function httpMigreringKilde(request: Request): MigreringKilde {
       const response = await kallAlleredeFlyttet(request, kandidatId, sakId, "POST");
       if (!response.ok) return { ok: false, status: feilstatus(response, "markere sak") };
       return { ok: true };
+    },
+
+    async endreSkalIkkeFlyttes(kandidatId, begrunnelse) {
+      if (!migreringErÅpen(env.ENVIRONMENT)) {
+        return { ok: false, status: 404 };
+      }
+      return endreSkalIkkeFlyttes(request, kandidatId, begrunnelse);
     },
   };
 }

@@ -16,7 +16,7 @@ import {
   Tag,
   VStack,
 } from "@navikt/ds-react";
-import { Fragment, useEffect, useRef, useState, type MouseEvent } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Form, Link, useFetcher, useSearchParams } from "react-router";
 import { RouteConfig } from "~/routeConfig";
 import { getSaksreferanse } from "~/saker/id";
@@ -26,6 +26,7 @@ import { erTekniskFeilSvar, Innsendingsfeil } from "~/feilhåndtering/Innsending
 import { INNSENDINGSFEIL } from "~/feilhåndtering/feilmeldinger";
 import type { TildelingsSvar } from "./MigreringSide.server";
 import { AlleredeFlyttetModal } from "./AlleredeFlyttetModal";
+import { IkkeFlyttesTabell, SkalIkkeFlyttesModal } from "./SkalIkkeFlyttes";
 import {
   hentMigreringsstatus,
   MIGRERING_SIDESTORRELSE,
@@ -42,6 +43,7 @@ const STATUSFARGE: Record<Migreringsstatus, "neutral" | "warning" | "success"> =
   IKKE_PABEGYNT: "neutral",
   UNDER_MIGRERING: "warning",
   FULLSTENDIG: "success",
+  SKAL_IKKE_FLYTTES: "neutral",
 };
 
 /** Hele raden er klikkbar. Lenken eller knappen i raden gjør jobben, så tastatur og skjermleser fungerer. */
@@ -73,6 +75,8 @@ function klikkRad(event: MouseEvent<HTMLTableRowElement>) {
 
 export function MigreringInnhold({ lister }: { lister: MigreringLister }) {
   const { erLeder } = lister;
+  // Annonseres for skjermleser når en sak flyttes mellom tabellene.
+  const [kunngjøring, setKunngjøring] = useState("");
 
   return (
     <div className="mt-4 mb-8 flex flex-col gap-6">
@@ -108,7 +112,16 @@ export function MigreringInnhold({ lister }: { lister: MigreringLister }) {
             erLeder={erLeder}
             egenNavIdent={lister.egenNavIdent}
             mottakerValg={lister.mottakerValg}
+            onKunngjør={setKunngjøring}
           />
+          <IkkeFlyttesTabell
+            side={lister.skalIkkeFlyttes}
+            erLeder={erLeder}
+            onAngret={setKunngjøring}
+          />
+          <div role="status" aria-live="polite" className="sr-only">
+            {kunngjøring}
+          </div>
         </div>
         <Filterpanel lister={lister} />
       </HGrid>
@@ -136,13 +149,24 @@ function Kandidatliste({
   erLeder,
   egenNavIdent,
   mottakerValg,
+  onKunngjør,
 }: {
   side: MigreringSide;
   erLeder: boolean;
   egenNavIdent?: string;
   mottakerValg: MigreringMottakere;
+  onKunngjør: (melding: string) => void;
 }) {
   const [endrer, setEndrer] = useState<MigreringKandidat | null>(null);
+  const [skalIkkeFlyttes, setSkalIkkeFlyttes] = useState<MigreringKandidat | null>(null);
+  const lukkSkalIkkeFlyttes = useCallback(() => setSkalIkkeFlyttes(null), []);
+  const skalIkkeFlyttesFullført = useCallback(
+    (melding: string) => {
+      setSkalIkkeFlyttes(null);
+      onKunngjør(melding);
+    },
+    [onKunngjør],
+  );
   const [markerAlleredeFlyttet, setMarkerAlleredeFlyttet] = useState<MigreringKandidat | null>(
     null,
   );
@@ -209,6 +233,16 @@ function Kandidatliste({
                           >
                             Allerede flyttet
                           </Button>
+                          <Button
+                            type="button"
+                            data-rad-handling
+                            variant="secondary"
+                            size="small"
+                            aria-label={`Marker PID ${k.legacyPid} som skal ikke flyttes`}
+                            onClick={() => setSkalIkkeFlyttes(k)}
+                          >
+                            Skal ikke flyttes
+                          </Button>
                           {erLeder &&
                             mottakerValg.mottakere.some(
                               (a) => a.navIdent !== k.ansvar.navIdent,
@@ -246,6 +280,13 @@ function Kandidatliste({
           mottakerValg={mottakerValg}
           egenNavIdent={egenNavIdent}
           onLukk={() => setEndrer(null)}
+        />
+      )}
+      {skalIkkeFlyttes && (
+        <SkalIkkeFlyttesModal
+          kandidat={skalIkkeFlyttes}
+          onLukk={lukkSkalIkkeFlyttes}
+          onFullført={skalIkkeFlyttesFullført}
         />
       )}
       {markerAlleredeFlyttet && (

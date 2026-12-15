@@ -226,6 +226,20 @@ export const INNSENDINGSFEIL = {
     ],
   ),
   /** 37 */
+  skalIkkeFlyttes: varianter(
+    ["Vi fikk ikke lagret markeringen", PRØV],
+    [
+      "Vi vet ikke om markeringen ble lagret",
+      "Last inn siden og se hvor saken står før du prøver igjen.",
+    ],
+  ),
+  angreSkalIkkeFlyttes: varianter(
+    ["Vi fikk ikke angret markeringen", PRØV],
+    [
+      "Vi vet ikke om markeringen ble angret",
+      "Last inn siden og se hvor saken står før du prøver igjen.",
+    ],
+  ),
   tildelMigrering: varianter(
     ["Vi fikk ikke tildelt saken", PRØV],
     [
