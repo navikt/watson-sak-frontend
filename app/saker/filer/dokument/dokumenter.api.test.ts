@@ -12,6 +12,7 @@ import {
 import { hentMockState, resetDefaultSession } from "~/testing/mock-store/session.server";
 import type { Route } from "./+types/dokumenter.api";
 import { action } from "./dokumenter.api";
+import { MAL_NAVN } from "./maler";
 
 const backendMocks = vi.hoisted(() => ({
   mockdata: true,
@@ -151,12 +152,14 @@ describe("dokumenter.api POST", () => {
     const formData = new FormData();
     formData.set("malId", malId);
 
-    await expect(
-      action({
-        request: new Request("http://localhost", { method: "POST", body: formData }),
-        params: { sakId: ref },
-      } as Route.ActionArgs),
-    ).resolves.toBeDefined();
+    const respons = (await action({
+      request: new Request("http://localhost", { method: "POST", body: formData }),
+      params: { sakId: ref },
+    } as Route.ActionArgs)) as Response;
+    const docId = respons.headers.get("Location")?.split("/").at(-1) ?? "";
+
+    expect(respons.status).toBe(302);
+    expect(hentDokument(state(), String(sak.id), docId)?.tittel).toBe(MAL_NAVN[malId]);
   });
 
   it("oppretter anmeldelse i strafferettslig vurdering", async () => {
