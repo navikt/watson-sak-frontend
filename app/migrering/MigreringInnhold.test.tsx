@@ -99,6 +99,11 @@ function lagLister(delvis: Partial<MigreringLister> = {}): MigreringLister {
   };
 }
 
+async function velgIMeny(pid: string, valg: string) {
+  fireEvent.click(screen.getByRole("button", { name: `Handlinger for PID ${pid}` }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: valg }));
+}
+
 function nærmeste(element: HTMLElement, selektor: string): HTMLElement {
   const treff = element.closest<HTMLElement>(selektor);
   if (!treff) throw new Error(`Fant ikke ${selektor}`);
@@ -116,6 +121,7 @@ function renderSide(
   tildelingsSvar: unknown = { ok: true },
 ) {
   const tildel = vi.fn(async () => tildelingsSvar);
+  const forhåndsutfyll = vi.fn(() => null);
   const Stub = createRoutesStub([
     {
       path: "/migrering",
@@ -127,10 +133,10 @@ function renderSide(
       ),
       action: tildel,
     },
-    { path: "/api/registrer-sak/forhåndsutfyll", action: () => null },
+    { path: "/api/registrer-sak/forhåndsutfyll", action: forhåndsutfyll },
     { path: "/saker/:sakId", Component: () => <div>Saksdetaljer</div> },
   ]);
-  return { ...render(<Stub initialEntries={[url]} />), tildel };
+  return { ...render(<Stub initialEntries={[url]} />), tildel, forhåndsutfyll };
 }
 
 beforeAll(() => {
@@ -430,18 +436,48 @@ describe("MigreringInnhold", () => {
       ).not.toBeNull();
     });
 
-    it("tilbyr bare Endre tildeling for saker som ikke er påbegynt", () => {
+    it("samler handlingene i en meny, bare for saker som ikke er påbegynt", async () => {
       renderLeder();
 
       const ansatte = ansatteTabell();
-      expect(
-        ansatte.getByRole("button", { name: "Endre tildeling for PID 200001" }),
-      ).not.toBeNull();
-      expect(
-        ansatte.queryByRole("button", {
-          name: "Endre tildeling for PID 200002",
-        }),
-      ).toBeNull();
+      expect(ansatte.queryByRole("button", { name: "Handlinger for PID 200002" })).toBeNull();
+      expect(ansatte.queryByRole("button", { name: /Marker PID/ })).toBeNull();
+
+      fireEvent.click(ansatte.getByRole("button", { name: "Handlinger for PID 200001" }));
+      const valg = (await screen.findAllByRole("menuitem")).map((v) => v.textContent);
+      expect(valg).toEqual(["Allerede flyttet", "Skal ikke flyttes", "Endre tildeling"]);
+    });
+
+    it("starter ikke flyttingen når lederen velger i menyen på en egen sak", async () => {
+      const { forhåndsutfyll } = renderLeder();
+
+      await velgIMeny("100245", "Skal ikke flyttes");
+
+      expect(await screen.findByRole("radio", { name: "Duplikat" })).not.toBeNull();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(forhåndsutfyll).not.toHaveBeenCalled();
+    });
+
+    it("menyknappen heter Handlinger og har en pil som snur når menyen åpnes", () => {
+      renderLeder();
+
+      const knapp = screen.getByRole("button", { name: "Handlinger for PID 100245" });
+      expect(knapp.textContent).toBe("Handlinger");
+      expect(knapp.getAttribute("aria-expanded")).toBe("false");
+      const pilNed = knapp.querySelector("svg")?.innerHTML;
+
+      fireEvent.click(knapp);
+
+      expect(knapp.getAttribute("aria-expanded")).toBe("true");
+      expect(knapp.querySelector("svg")?.innerHTML).not.toBe(pilNed);
+    });
+
+    it("åpner «Skal ikke flyttes» fra menyen", async () => {
+      renderLeder();
+
+      await velgIMeny("200001", "Skal ikke flyttes");
+
+      expect(await screen.findByRole("radio", { name: "Duplikat" })).not.toBeNull();
     });
 
     async function velgMottaker(dialog: HTMLElement, enhetId: string, søk: string, valg: string) {
@@ -461,7 +497,7 @@ describe("MigreringInnhold", () => {
     it("lar lederen velge enhet og søke etter saksbehandler i den enheten, og sender valget", async () => {
       const { tildel } = renderLeder();
 
-      fireEvent.click(screen.getByRole("button", { name: "Endre tildeling for PID 200001" }));
+      await velgIMeny("200001", "Endre tildeling");
       const dialog = await screen.findByRole("dialog");
       expect(
         within(dialog).getByRole("combobox", { name: "Enhet" }).querySelectorAll("option").length,
@@ -484,7 +520,7 @@ describe("MigreringInnhold", () => {
     it("lar lederen flytte saken til saksbehandler i en annen enhet", async () => {
       const { tildel } = renderLeder();
 
-      fireEvent.click(screen.getByRole("button", { name: "Endre tildeling for PID 200001" }));
+      await velgIMeny("200001", "Endre tildeling");
       const dialog = await screen.findByRole("dialog");
       await velgMottaker(dialog, "nord", "Nora", "Nora Nordli (Z999010)");
       fireEvent.click(within(dialog).getByRole("button", { name: "Lagre" }));
@@ -503,7 +539,7 @@ describe("MigreringInnhold", () => {
         ],
       });
 
-      fireEvent.click(screen.getByRole("button", { name: "Endre tildeling for PID 200001" }));
+      await velgIMeny("200001", "Endre tildeling");
       const dialog = await screen.findByRole("dialog");
 
       expect(
@@ -514,7 +550,7 @@ describe("MigreringInnhold", () => {
     it("lar enheten stå uvalgt når lederens enhet ikke finnes i listen", async () => {
       renderLeder();
 
-      fireEvent.click(screen.getByRole("button", { name: "Endre tildeling for PID 200001" }));
+      await velgIMeny("200001", "Endre tildeling");
       const dialog = await screen.findByRole("dialog");
 
       expect(
@@ -525,7 +561,7 @@ describe("MigreringInnhold", () => {
     it("viser bare saksbehandlere i valgt enhet, og ikke dagens ansvarlig", async () => {
       renderLeder();
 
-      fireEvent.click(screen.getByRole("button", { name: "Endre tildeling for PID 200001" }));
+      await velgIMeny("200001", "Endre tildeling");
       const dialog = await screen.findByRole("dialog");
       fireEvent.change(within(dialog).getByRole("combobox", { name: "Enhet" }), {
         target: { value: "ost" },
@@ -549,7 +585,7 @@ describe("MigreringInnhold", () => {
         ],
       });
 
-      fireEvent.click(screen.getByRole("button", { name: "Endre tildeling for PID 200001" }));
+      await velgIMeny("200001", "Endre tildeling");
       const dialog = await screen.findByRole("dialog");
       await velgMottaker(dialog, "__annen", "Uten", "Uten Enhet (Z999020)");
       fireEvent.click(within(dialog).getByRole("button", { name: "Lagre" }));
@@ -562,7 +598,7 @@ describe("MigreringInnhold", () => {
     it("skjuler Annen enhet når alle mottakere har en kjent enhet", async () => {
       renderLeder();
 
-      fireEvent.click(screen.getByRole("button", { name: "Endre tildeling for PID 200001" }));
+      await velgIMeny("200001", "Endre tildeling");
       const dialog = await screen.findByRole("dialog");
 
       expect(within(dialog).queryByRole("option", { name: "Annen enhet" })).toBeNull();
@@ -574,7 +610,7 @@ describe("MigreringInnhold", () => {
         feil: "Saken er allerede påbegynt og kan ikke flyttes til en annen.",
       });
 
-      fireEvent.click(screen.getByRole("button", { name: "Endre tildeling for PID 200001" }));
+      await velgIMeny("200001", "Endre tildeling");
       const dialog = await screen.findByRole("dialog");
       await velgMottaker(dialog, "ost", "Bjørn", "Bjørn Berg (Z999002)");
       fireEvent.click(within(dialog).getByRole("button", { name: "Lagre" }));
@@ -586,7 +622,7 @@ describe("MigreringInnhold", () => {
     it("lukker dialogen uten å sende ved Avbryt", async () => {
       const { tildel } = renderLeder();
 
-      fireEvent.click(screen.getByRole("button", { name: "Endre tildeling for PID 200001" }));
+      await velgIMeny("200001", "Endre tildeling");
       const dialog = await screen.findByRole("dialog");
       fireEvent.click(within(dialog).getByRole("button", { name: "Avbryt" }));
 
@@ -653,6 +689,10 @@ describe("MigreringInnhold", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Bekreft" }));
 
       expect(await screen.findByText("Du må velge en begrunnelse")).not.toBeNull();
+      for (const navn of ["Duplikat", "Feilregistrering", "Allerede flyttet"]) {
+        expect(screen.getByRole("radio", { name: navn })).not.toBeNull();
+      }
+      expect(screen.getAllByRole("radio")).toHaveLength(3);
       expect(tildel).not.toHaveBeenCalled();
     });
 
@@ -690,7 +730,7 @@ describe("MigreringInnhold", () => {
       fireEvent.click(
         screen.getByRole("button", { name: "Marker PID 100245 som skal ikke flyttes" }),
       );
-      fireEvent.click(await screen.findByRole("radio", { name: "Annet" }));
+      fireEvent.click(await screen.findByRole("radio", { name: "Allerede flyttet" }));
       fireEvent.click(screen.getByRole("button", { name: "Bekreft" }));
 
       expect(await screen.findByText(/allerede påbegynt, flyttet eller markert/)).not.toBeNull();
@@ -742,5 +782,26 @@ describe("MigreringInnhold", () => {
 
       expect(screen.queryByRole("heading", { name: /Skal ikke flyttes \(/ })).toBeNull();
     });
+  });
+
+  it("viser filtrene bak en knapp i et flytende panel på smal skjerm", async () => {
+    const opprinnelig = window.matchMedia;
+    window.matchMedia = ((spørring: string) => ({
+      matches: false,
+      media: spørring,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      renderSide(
+        lagLister({ filter: { status: ["UNDER_MIGRERING"], enhet: null, ansvarlig: null } }),
+      );
+
+      expect(screen.queryByRole("group", { name: "Filtrer saker" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Filtre (1)" }));
+      expect(await screen.findByRole("dialog", { name: "Filtrer saker" })).not.toBeNull();
+    } finally {
+      window.matchMedia = opprinnelig;
+    }
   });
 });
