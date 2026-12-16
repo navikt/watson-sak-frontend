@@ -508,6 +508,30 @@ describe("SaksbehandlereKort", () => {
     expect(screen.getByRole("button", { name: "Endre enhet" })).toBeDefined();
   });
 
+  it.each(["VENTER_PA_VEDTAK", "I_BERO"] as const)(
+    "lar ansvarlig fjerne deling når saken har status %s",
+    async (status) => {
+      await renderMedRouter(
+        <SaksbehandlereKort
+          erEier={true}
+          sak={lagKontrollsak({
+            status,
+            saksbehandlere: {
+              eier: lagSaksbehandler(),
+              deltMed: [lagSaksbehandler({ navIdent: "Z234567", navn: "Ada Larsen" })],
+              opprettetAv: { navIdent: "Z654321", navn: "Kari Oppretter", enhet: "4812" },
+            },
+          })}
+          saksbehandlerDetaljer={[lagSaksbehandler()]}
+          ansvarligSaksbehandler={lagSaksbehandler()}
+        />,
+      );
+
+      expect(screen.getByRole("button", { name: "Fjern deling med Ada Larsen" })).toBeDefined();
+      expect(screen.queryByRole("button", { name: "Legg til delt tilgang" })).toBeNull();
+    },
+  );
+
   it.each(["UTREDNING", "STRAFFERETTSLIG_VURDERING", "POLITI"] as const)(
     "lar ansvarlig endre enhet i %s selv om saken venter",
     async (steg) => {
