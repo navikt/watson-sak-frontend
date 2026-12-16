@@ -120,6 +120,8 @@ export function SaksbehandlereKort({
   const kanSkrive = !innloggetBruker.erLesebruker;
   const erAktivStatus = sak.status === null || sak.status === "AKTIV";
   const kanEndreDeltTilgang = kanSkrive && stegregler.kanEndreDeltTilgang && erAktivStatus;
+  // Ansvarlig kan fjerne deling i alle aktive steg uansett status, også når saken venter eller er i bero.
+  const kanFjerneDeltTilgang = kanSkrive && stegregler.kanEndreDeltTilgang;
   const ansvarligSaksbehandler = ansvarligFraProps ?? sak.saksbehandlere.eier;
   const sakPath = RouteConfig.SAKER_DETALJ.replace(":sakId", getSaksreferanse(sak.id));
   const enhetskode = getSaksenhet(sak);
@@ -375,7 +377,7 @@ export function SaksbehandlereKort({
                   key={saksbehandler.navIdent}
                   saksbehandler={saksbehandler}
                   handling={
-                    erEier && kanEndreDeltTilgang ? (
+                    erEier && kanFjerneDeltTilgang ? (
                       <Tooltip content={`Fjern deling med ${saksbehandler.navn}`}>
                         <Button
                           type="button"

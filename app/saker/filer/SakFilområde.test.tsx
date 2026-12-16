@@ -115,7 +115,7 @@ describe("SakFilområde", () => {
     const klarFil: FilResponse = { ...ventendeFil, pdfStatus: "KLAR" };
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => [klarFil] });
     vi.stubGlobal("fetch", fetchMock);
-    renderOmråde({ dokumenter: [], filer: [ventendeFil], sakId: "ABC-123", steg: "UTREDNING" });
+    renderOmråde({ dokumenter: [], filer: [ventendeFil], sakId: "ABC-123" });
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5_000);
@@ -150,7 +150,7 @@ describe("SakFilområde", () => {
         )
         .mockResolvedValueOnce({ ok: true, json: async () => [klarFil] });
       vi.stubGlobal("fetch", fetchMock);
-      renderOmråde({ dokumenter: [], filer: [ventendeFil], sakId: "ABC-123", steg: "UTREDNING" });
+      renderOmråde({ dokumenter: [], filer: [ventendeFil], sakId: "ABC-123" });
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5_000);
@@ -175,7 +175,7 @@ describe("SakFilområde", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
-    renderOmråde({ dokumenter: [], filer: [ventendeFil], sakId: "ABC-123", steg: "UTREDNING" });
+    renderOmråde({ dokumenter: [], filer: [ventendeFil], sakId: "ABC-123" });
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5_000);
@@ -202,7 +202,6 @@ describe("SakFilområde", () => {
       dokumenter: [],
       filer: [ventendeFil],
       sakId: "ABC-123",
-      steg: "UTREDNING",
     });
 
     await act(async () => {
@@ -224,7 +223,7 @@ describe("SakFilområde", () => {
     const klarFil: FilResponse = { ...ventendeFil, pdfStatus: "KLAR" };
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => [klarFil] });
     vi.stubGlobal("fetch", fetchMock);
-    renderOmråde({ dokumenter: [], filer: [ventendeFil], sakId: "ABC-123", steg: "UTREDNING" });
+    renderOmråde({ dokumenter: [], filer: [ventendeFil], sakId: "ABC-123" });
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5_000);
@@ -236,12 +235,12 @@ describe("SakFilområde", () => {
   });
 
   it("viser heading 'Filer' alltid", () => {
-    renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123", steg: "UTREDNING" });
+    renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123" });
     expect(screen.getByRole("heading", { name: "Filer" })).toBeDefined();
   });
 
   it("viser caption 'Mapper' og knapp for å opprette mappe", () => {
-    renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123", steg: "UTREDNING" });
+    renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123" });
     expect(screen.getByRole("heading", { name: "Mapper" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Opprett mappe" })).toBeDefined();
   });
@@ -252,13 +251,7 @@ describe("SakFilområde", () => {
       {
         path: "/saker/:sakId",
         Component: () => (
-          <SakFilområde
-            steg="UTREDNING"
-            dokumenter={[]}
-            filer={[]}
-            mapper={["Bank"]}
-            sakId="ABC-123"
-          />
+          <SakFilområde dokumenter={[]} filer={[]} mapper={["Bank"]} sakId="ABC-123" />
         ),
       },
       {
@@ -296,7 +289,6 @@ describe("SakFilområde", () => {
       dokumenter: [],
       filer: [],
       sakId: "ABC-123",
-      steg: "UTREDNING",
       redigerbar: false,
       kanLasteOppFiler: true,
     });
@@ -309,20 +301,19 @@ describe("SakFilområde", () => {
       dokumenter: [],
       filer: [],
       sakId: "ABC-123",
-      steg: "UTREDNING",
       redigerbar: false,
     });
     expect(screen.queryByRole("button", { name: "Opprett mappe" })).toBeNull();
   });
 
   it("viser dokumenter i listen", () => {
-    renderOmråde({ dokumenter: mockDokumenter, filer: [], sakId: "ABC-123", steg: "UTREDNING" });
+    renderOmråde({ dokumenter: mockDokumenter, filer: [], sakId: "ABC-123" });
     expect(screen.getByText("Rapport")).toBeDefined();
     expect(screen.getByText("Notat")).toBeDefined();
   });
 
   it("viser opplastede filer", () => {
-    renderOmråde({ dokumenter: [], filer: mockFiler, sakId: "ABC-123", steg: "UTREDNING" });
+    renderOmråde({ dokumenter: [], filer: mockFiler, sakId: "ABC-123" });
     expect(screen.getByText("rapport.pdf")).toBeDefined();
   });
 
@@ -337,7 +328,7 @@ describe("SakFilområde", () => {
       { ...mockFiler[0], id: "fil-uten-markering", filnavn: "uten-markering.pdf" },
       { ...mockFiler[0], id: "fil-false", filnavn: "false.pdf", lastetOppFraDokument: false },
     ];
-    renderOmråde({ dokumenter: [], filer, sakId: "ABC-123", steg: "UTREDNING" });
+    renderOmråde({ dokumenter: [], filer, sakId: "ABC-123" });
 
     expect(screen.queryByText("dokumentbilde.png")).toBeNull();
     expect(screen.getByText("uten-markering.pdf")).toBeDefined();
@@ -345,17 +336,17 @@ describe("SakFilområde", () => {
   });
 
   it("viser 'Opprett dokument'-knapp når redigerbar er true", () => {
-    renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123", steg: "UTREDNING" });
+    renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123" });
     expect(screen.getByText("Opprett dokument")).toBeDefined();
   });
 
   it("viser 'Last opp filer'-knapp når redigerbar er true", () => {
-    renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123", steg: "UTREDNING" });
+    renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123" });
     expect(screen.getByText("Last opp filer")).toBeDefined();
   });
 
   it("viser tomtilstand når det ikke er noen dokumenter eller filer", () => {
-    renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123", steg: "UTREDNING" });
+    renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123" });
     expect(screen.getByText("Ingen dokumenter eller filer ennå")).toBeDefined();
   });
 
@@ -368,7 +359,7 @@ describe("SakFilområde", () => {
         lastetOppFraDokument: true,
       },
     ];
-    renderOmråde({ dokumenter: [], filer, sakId: "ABC-123", steg: "UTREDNING" });
+    renderOmråde({ dokumenter: [], filer, sakId: "ABC-123" });
 
     expect(screen.getByText("Ingen dokumenter eller filer ennå")).toBeDefined();
     expect(screen.queryByText("dokumentbilde.png")).toBeNull();
@@ -379,7 +370,6 @@ describe("SakFilområde", () => {
       dokumenter: mockDokumenter,
       filer: [],
       sakId: "ABC-123",
-      steg: "UTREDNING",
       redigerbar: false,
     });
     expect(screen.queryByText("Opprett dokument")).toBeNull();
@@ -391,7 +381,6 @@ describe("SakFilområde", () => {
       dokumenter: mockDokumenter,
       filer: [],
       sakId: "ABC-123",
-      steg: "UTREDNING",
       redigerbar: false,
       kanLasteOppFiler: true,
     });
@@ -404,7 +393,7 @@ describe("SakFilområde", () => {
   });
 
   it("viser modal med tomt dokument og alle malvalg", async () => {
-    renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123", steg: "UTREDNING" });
+    renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123" });
 
     fireEvent.click(screen.getByText("Opprett dokument"));
 
@@ -431,8 +420,12 @@ describe("SakFilområde", () => {
       screen.getByRole("button", { name: "Kontrollrapport – Utland Straffesak" }),
     ).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Innhentingsbrev (4)" }));
-    expect(screen.getAllByRole("button", { name: /^Innhentingsbrev$/ })).toHaveLength(1);
-    expect(screen.getByText("Hente inn opplysninger fra eksterne parter")).toBeDefined();
+    expect(screen.getAllByRole("button", { name: "Innhentingsbrev – Arbeidsgiver" })).toHaveLength(
+      1,
+    );
+    expect(
+      screen.getByText("Hente inn opplysninger om arbeidsforhold fra arbeidsgiver"),
+    ).toBeDefined();
     expect(screen.getByRole("button", { name: "Purrebrev (2)" })).toBeDefined();
   });
 
@@ -441,20 +434,19 @@ describe("SakFilområde", () => {
       dokumenter: [],
       filer: [],
       sakId: "ABC-123",
-      steg: "UTREDNING",
       visNyeInnhentingsmaler: false,
     });
 
     fireEvent.click(screen.getByText("Opprett dokument"));
 
     fireEvent.click(await screen.findByRole("button", { name: "Innhentingsbrev (1)" }));
-    expect(screen.getByRole("button", { name: "Innhentingsbrev" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Innhentingsbrev – Arbeidsgiver" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Innhenting – Bostyrer" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Purrebrev/ })).toBeNull();
   });
 
   it("filtrerer maler på søk og viser melding når ingen passer", async () => {
-    renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123", steg: "UTREDNING" });
+    renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123" });
 
     fireEvent.click(screen.getByText("Opprett dokument"));
     const søkefelt = await screen.findByRole("searchbox", { name: "Søk etter mal" });
@@ -472,44 +464,30 @@ describe("SakFilområde", () => {
     expect(screen.getByText("Blankt dokument")).toBeDefined();
   });
 
-  it("viser ikke anmeldelse under utredning", async () => {
-    renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123", steg: "UTREDNING" });
-
-    fireEvent.click(screen.getByText("Opprett dokument"));
-
-    fireEvent.click(await screen.findByRole("button", { name: "Innhentingsbrev (4)" }));
-    await screen.findByRole("button", { name: "Innhentingsbrev" });
-    expect(screen.queryByRole("button", { name: "Anmeldelse" })).toBeNull();
-  });
-
-  it("viser anmeldelse, men ingen kontrollrapporter, i strafferettslig vurdering", async () => {
-    renderOmråde({
-      dokumenter: [],
-      filer: [],
-      sakId: "ABC-123",
-      steg: "STRAFFERETTSLIG_VURDERING",
-    });
+  it("viser alle maler, også anmeldelse og kontrollrapporter, uavhengig av steg", async () => {
+    renderOmråde({ dokumenter: [], filer: [], sakId: "ABC-123" });
 
     fireEvent.click(screen.getByText("Opprett dokument"));
 
     expect(await screen.findByRole("button", { name: "Anmeldelse" })).toBeDefined();
-    expect(screen.queryByText("Rapportmaler")).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Kontrollrapport/ })).toBeNull();
+    expect(screen.getByText("Rapportmaler")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /^Orienteringsbrev/ }));
+    expect(screen.getByRole("button", { name: "Orientering om anmeldelse" })).toBeDefined();
+    expect(
+      screen.getByRole("button", { name: "Orientering om innhenting av kontoopplysninger" }),
+    ).toBeDefined();
   });
 
   it("sender innhentingsbrev som malId uten straffesak-variant", async () => {
     const mottatt: FormData[] = [];
-    renderOmrådeMedAction(
-      { dokumenter: [], filer: [], sakId: "ABC-123", steg: "UTREDNING" },
-      (formData) => {
-        mottatt.push(formData);
-        return null;
-      },
-    );
+    renderOmrådeMedAction({ dokumenter: [], filer: [], sakId: "ABC-123" }, (formData) => {
+      mottatt.push(formData);
+      return null;
+    });
 
     fireEvent.click(screen.getByText("Opprett dokument"));
     fireEvent.click(await screen.findByRole("button", { name: "Innhentingsbrev (4)" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Innhentingsbrev" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Innhentingsbrev – Arbeidsgiver" }));
 
     await waitFor(() => expect(mottatt).toHaveLength(1));
     expect(mottatt[0].get("malId")).toBe("innhentingsbrev");
@@ -517,13 +495,10 @@ describe("SakFilområde", () => {
 
   it("sender ingen malId når 'Blankt dokument' velges", async () => {
     const mottatt: FormData[] = [];
-    renderOmrådeMedAction(
-      { dokumenter: [], filer: [], sakId: "ABC-123", steg: "UTREDNING" },
-      (formData) => {
-        mottatt.push(formData);
-        return null;
-      },
-    );
+    renderOmrådeMedAction({ dokumenter: [], filer: [], sakId: "ABC-123" }, (formData) => {
+      mottatt.push(formData);
+      return null;
+    });
 
     fireEvent.click(screen.getByText("Opprett dokument"));
     fireEvent.click(await screen.findByText("Blankt dokument"));
@@ -533,7 +508,7 @@ describe("SakFilområde", () => {
   });
 
   it("viser teknisk feil med feil-ID i dialogen når opprettelse feiler", async () => {
-    renderOmrådeMedAction({ dokumenter: [], filer: [], sakId: "ABC-123", steg: "UTREDNING" }, () =>
+    renderOmrådeMedAction({ dokumenter: [], filer: [], sakId: "ABC-123" }, () =>
       data(
         { ok: false, teknisk: true, usikker: false, feilId: "feil-opprett-123" },
         { status: 500 },
@@ -550,13 +525,10 @@ describe("SakFilområde", () => {
 
   it("sender malId og erStraffesak når en mal velges", async () => {
     const mottatt: FormData[] = [];
-    renderOmrådeMedAction(
-      { dokumenter: [], filer: [], sakId: "ABC-123", steg: "UTREDNING" },
-      (formData) => {
-        mottatt.push(formData);
-        return null;
-      },
-    );
+    renderOmrådeMedAction({ dokumenter: [], filer: [], sakId: "ABC-123" }, (formData) => {
+      mottatt.push(formData);
+      return null;
+    });
 
     fireEvent.click(screen.getByText("Opprett dokument"));
     fireEvent.click(
@@ -574,10 +546,7 @@ describe("SakFilområde", () => {
       fullførOpprettelse = resolve;
     });
 
-    renderOmrådeMedAction(
-      { dokumenter: [], filer: [], sakId: "ABC-123", steg: "UTREDNING" },
-      async () => opprettelse,
-    );
+    renderOmrådeMedAction({ dokumenter: [], filer: [], sakId: "ABC-123" }, async () => opprettelse);
 
     fireEvent.click(screen.getByText("Opprett dokument"));
     fireEvent.click(await screen.findByText("Blankt dokument"));
@@ -713,7 +682,6 @@ describe("SakFilområde", () => {
       dokumenter: [...mockDokumenter, arkivertDokument],
       filer: [...mockFiler, arkivertFil],
       sakId: "ABC-123",
-      steg: "UTREDNING",
     });
 
     expect(screen.getByText("rapport.pdf")).toBeDefined();
@@ -728,7 +696,6 @@ describe("SakFilområde", () => {
         dokumenter: [],
         filer: mockFiler,
         sakId: "ABC-123",
-        steg: "UTREDNING",
         redigerbar: false,
       });
       expect(screen.getByText("rapport.pdf")).toBeDefined();
@@ -739,7 +706,6 @@ describe("SakFilområde", () => {
         dokumenter: [],
         filer: mockFiler,
         sakId: "ABC-123",
-        steg: "UTREDNING",
         redigerbar: false,
       });
       expect(screen.queryByText("Opprett dokument")).toBeNull();
@@ -750,7 +716,6 @@ describe("SakFilområde", () => {
         dokumenter: [],
         filer: mockFiler,
         sakId: "ABC-123",
-        steg: "UTREDNING",
         redigerbar: false,
       });
       expect(screen.queryByText("Last opp filer")).toBeNull();
@@ -761,7 +726,6 @@ describe("SakFilområde", () => {
         dokumenter: [],
         filer: mockFiler,
         sakId: "ABC-123",
-        steg: "UTREDNING",
         redigerbar: false,
         kanEndreFiler: false,
       });
