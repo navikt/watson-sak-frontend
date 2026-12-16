@@ -580,7 +580,7 @@ describe("Skal ikke flyttes-action", () => {
     for (const verdier of [
       { intent: "skal-ikke-flyttes", kandidatId: "UTREDNING:1" } as Record<string, string>,
       { intent: "skal-ikke-flyttes", kandidatId: "UTREDNING:1", begrunnelse: "FRITEKST" },
-      { intent: "skal-ikke-flyttes", kandidatId: "UTREDNING:1", begrunnelse: "ANNET" },
+      { intent: "skal-ikke-flyttes", kandidatId: "UTREDNING:1", begrunnelse: "ALLEREDE_FLYTTET" },
       { intent: "skal-ikke-flyttes", kandidatId: "UTREDNING:abc", begrunnelse: "DUPLIKAT" },
       { intent: "angre-skal-ikke-flyttes", kandidatId: "ANNET:1" },
     ]) {
@@ -614,7 +614,7 @@ describe("Skal ikke flyttes-action", () => {
         skjema({
           intent: "skal-ikke-flyttes",
           kandidatId: "UTREDNING:1",
-          begrunnelse: "ALLEREDE_FLYTTET",
+          begrunnelse: "ANNET",
         }),
       ),
     ).toEqual({ ok: false, intent: "skal-ikke-flyttes", status: 409 });
