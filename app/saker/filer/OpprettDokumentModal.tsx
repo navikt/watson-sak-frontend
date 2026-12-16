@@ -21,10 +21,8 @@ import {
 import { type ReactNode, useState } from "react";
 import { Innsendingsfeil } from "~/feilhåndtering/Innsendingsfeil";
 import { INNSENDINGSFEIL } from "~/feilhåndtering/feilmeldinger";
-import type { KontrollsakSteg } from "~/saker/types.backend";
 import {
   BREVMAL_BESKRIVELSE,
-  erMalTilgjengelig,
   MAL_GRUPPE,
   MAL_KATEGORI,
   MAL_NAVN,
@@ -49,8 +47,6 @@ const GRUPPER: { gruppe: MalGruppe; tittel: string; iAccordion: boolean }[] = [
 
 type OpprettDokumentModalProps = {
   åpen: boolean;
-  /** Sakens steg. Styrer hvilke maler som vises. */
-  steg: KontrollsakSteg;
   oppretter: boolean;
   svar?: unknown;
   /** Styres av feature-flagget `watson-sak-nye-innhentingsmaler`. */
@@ -178,7 +174,6 @@ function Seksjon({
 
 export function OpprettDokumentModal({
   åpen,
-  steg,
   oppretter,
   svar,
   visNyeInnhentingsmaler,
@@ -186,8 +181,7 @@ export function OpprettDokumentModal({
   onVelg,
 }: OpprettDokumentModalProps) {
   const erSynlig = (malId: MalId) =>
-    erMalTilgjengelig(malId, steg) &&
-    (visNyeInnhentingsmaler || !NYE_INNHENTINGSMALER.includes(malId));
+    visNyeInnhentingsmaler || !NYE_INNHENTINGSMALER.includes(malId);
   const [søk, setSøk] = useState("");
   const { sistBrukte, registrer } = useSistBrukteMaler();
 

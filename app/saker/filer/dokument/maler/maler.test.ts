@@ -3,14 +3,7 @@ import type { DokumentInnhold } from "~/saker/filer/typer";
 import { anmeldelsemal } from "./anmeldelse";
 import { arbeidRapportmal } from "./arbeid";
 import { ensligForsørgerRapportmal } from "./enslig-forsørger";
-import type { KontrollsakSteg } from "~/saker/types.backend";
-import {
-  BREVMAL_BESKRIVELSE,
-  byggMalInnhold,
-  erMalTilgjengelig,
-  MAL_KATEGORI,
-  type MalId,
-} from "./index";
+import { BREVMAL_BESKRIVELSE, byggMalInnhold, MAL_KATEGORI, type MalId } from "./index";
 import { innhentingsbrevmal } from "./innhentingsbrev";
 import { utlandRapportmal } from "./utland";
 
@@ -222,42 +215,27 @@ describe("PID-feltet", () => {
 });
 
 describe("orienteringsbrev til bruker", () => {
-  const BREV: { id: MalId; tittel: string; steg: KontrollsakSteg[] }[] = [
+  const BREV: { id: MalId; tittel: string }[] = [
     {
       id: "orientering-innhenting-konto",
       tittel: "Nav kontroll innhenter opplysninger fra finansinstitusjon",
-      steg: ["UTREDNING", "UTREDES"],
     },
     {
       id: "orientering-innhenting-valutaregister",
       tittel: "Nav kontroll innhenter opplysninger fra Valutaregisteret",
-      steg: ["UTREDNING", "UTREDES"],
     },
     {
       id: "orientering-avsluttet-innhenting-konto",
       tittel: "Informasjon om avsluttet undersøkelse",
-      steg: ["UTREDNING", "UTREDES"],
     },
     {
       id: "orientering-anmeldelse",
       tittel: "Informasjon om anmeldelse",
-      steg: ["STRAFFERETTSLIG_VURDERING"],
     },
     {
       id: "orientering-henleggelse",
       tittel: "Vi anmelder ikke saken din",
-      steg: ["STRAFFERETTSLIG_VURDERING"],
     },
-  ];
-  const ALLE_STEG: KontrollsakSteg[] = [
-    "OPPRETTET",
-    "UTREDNING",
-    "UTREDES",
-    "FORVALTNING",
-    "STRAFFERETTSLIG_VURDERING",
-    "POLITI",
-    "ANMELDT",
-    "AVSLUTTET",
   ];
 
   it.each(BREV)("$id: er en brevmal med beskrivelse", ({ id }) => {
@@ -291,12 +269,6 @@ describe("orienteringsbrev til bruker", () => {
       ]),
     );
   });
-
-  it.each(BREV)("$id: er bare tilgjengelig i riktige steg", ({ id, steg }) => {
-    for (const s of ALLE_STEG) {
-      expect(erMalTilgjengelig(id, s)).toBe(steg.includes(s));
-    }
-  });
 });
 
 describe("innhentings- og purrebrev til eksterne parter", () => {
@@ -308,11 +280,9 @@ describe("innhentings- og purrebrev til eksterne parter", () => {
     "purrebrev-nr-2",
   ];
 
-  it.each(BREV)("%s: er en brevmal med beskrivelse og tilgjengelig i alle steg", (id) => {
+  it.each(BREV)("%s: er en brevmal med beskrivelse", (id) => {
     expect(MAL_KATEGORI[id]).toBe("brev");
     expect(BREVMAL_BESKRIVELSE[id]).toBeTruthy();
-    expect(erMalTilgjengelig(id, "OPPRETTET")).toBe(true);
-    expect(erMalTilgjengelig(id, "STRAFFERETTSLIG_VURDERING")).toBe(true);
   });
 
   it.each(BREV)("%s: er merket unntatt offentlighet og har begge hjemmelsalternativene", (id) => {

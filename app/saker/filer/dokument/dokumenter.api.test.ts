@@ -142,7 +142,7 @@ describe("dokumenter.api POST", () => {
   it.each([
     { malId: "anmeldelse", steg: "UTREDES" },
     { malId: "arbeid", steg: "STRAFFERETTSLIG_VURDERING" },
-  ] as const)("avviser $malId i steg $steg med 400", async ({ malId, steg }) => {
+  ] as const)("tillater $malId i steg $steg", async ({ malId, steg }) => {
     const sak = hentFordelingssaker(state())[0];
     sak.saksbehandlere.eier = eierMeg;
     sak.saksbehandlere.deltMed = [];
@@ -156,7 +156,7 @@ describe("dokumenter.api POST", () => {
         request: new Request("http://localhost", { method: "POST", body: formData }),
         params: { sakId: ref },
       } as Route.ActionArgs),
-    ).rejects.toMatchObject({ init: { status: 400 } });
+    ).resolves.toBeDefined();
   });
 
   it("oppretter anmeldelse i strafferettslig vurdering", async () => {

@@ -312,7 +312,6 @@ function SakDetaljSideInnhold() {
                 filer={filer}
                 mapper={mapper}
                 sakId={saksreferanse}
-                steg={sak.steg}
                 redigerbar={kanSkrive && harDirekteTilgang && stegregler.kanRedigereDokumenter}
                 kanLasteOppFiler={
                   kanLasteOppFiler(sak, innloggetBruker) && stegregler.kanLasteOppFiler
