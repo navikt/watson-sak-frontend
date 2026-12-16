@@ -1,5 +1,4 @@
 import type { DokumentInnhold } from "~/saker/filer/typer";
-import type { KontrollsakSteg } from "~/saker/types.backend";
 import { anmeldelsemal } from "./anmeldelse";
 import { arbeidRapportmal } from "./arbeid";
 import { ensligForsørgerRapportmal } from "./enslig-forsørger";
@@ -52,32 +51,6 @@ export type MalKategori = "rapport" | "brev";
 /** Hvor malen vises i velgeren. Brevmalene grupperes etter formål. */
 export type MalGruppe = "rapport" | "anmeldelse" | "innhenting" | "purring" | "orientering";
 
-const UTREDNINGSSTEG: KontrollsakSteg[] = ["UTREDNING", "UTREDES"];
-const STRAFFERETTSLIG_STEG: KontrollsakSteg[] = ["STRAFFERETTSLIG_VURDERING"];
-
-/**
- * Hvilke steg malen kan brukes i. Kontrollrapporter hører til utredningen,
- * anmeldelsen til strafferettslig vurdering. Orienteringsbrev til bruker følger
- * steget de hører til, og sendes før saken avsluttes. `null` betyr alle steg.
- */
-const MAL_STEG: Record<MalId, KontrollsakSteg[] | null> = {
-  arbeid: UTREDNINGSSTEG,
-  "enslig-forsørger": UTREDNINGSSTEG,
-  utland: UTREDNINGSSTEG,
-  innhentingsbrev: null,
-  "innhenting-arbeidstilsynet": null,
-  "innhenting-bostyrer": null,
-  "innhenting-grensekontroll": null,
-  purrebrev: null,
-  "purrebrev-nr-2": null,
-  anmeldelse: STRAFFERETTSLIG_STEG,
-  "orientering-innhenting-konto": UTREDNINGSSTEG,
-  "orientering-innhenting-valutaregister": UTREDNINGSSTEG,
-  "orientering-avsluttet-innhenting-konto": UTREDNINGSSTEG,
-  "orientering-anmeldelse": STRAFFERETTSLIG_STEG,
-  "orientering-henleggelse": STRAFFERETTSLIG_STEG,
-};
-
 /** Maler som er skjult bak feature-flagget `watson-sak-nye-innhentingsmaler`. */
 export const NYE_INNHENTINGSMALER: readonly MalId[] = [
   "innhenting-arbeidstilsynet",
@@ -87,17 +60,12 @@ export const NYE_INNHENTINGSMALER: readonly MalId[] = [
   "purrebrev-nr-2",
 ];
 
-export function erMalTilgjengelig(malId: MalId, steg: KontrollsakSteg): boolean {
-  const tillatteSteg = MAL_STEG[malId];
-  return tillatteSteg === null || tillatteSteg.includes(steg);
-}
-
 /** Menneskelesbare navn på malene, til bruk i velgere i UI. */
 export const MAL_NAVN: Record<MalId, string> = {
   arbeid: "Kontrollrapport – Arbeid",
   "enslig-forsørger": "Kontrollrapport – Enslig forsørger",
   utland: "Kontrollrapport – Utland",
-  innhentingsbrev: "Innhentingsbrev",
+  innhentingsbrev: "Innhentingsbrev – Arbeidsgiver",
   "innhenting-arbeidstilsynet": "Innhenting – Arbeidstilsynet",
   "innhenting-bostyrer": "Innhenting – Bostyrer",
   "innhenting-grensekontroll": "Innhenting – Grense- og territorialkontrollsystemet",
@@ -113,7 +81,7 @@ export const MAL_NAVN: Record<MalId, string> = {
 
 /** Undertekst for brevmaler i velgeren. Rapportmaler viser sakstypen i stedet. */
 export const BREVMAL_BESKRIVELSE: Partial<Record<MalId, string>> = {
-  innhentingsbrev: "Hente inn opplysninger fra eksterne parter",
+  innhentingsbrev: "Hente inn opplysninger om arbeidsforhold fra arbeidsgiver",
   "innhenting-arbeidstilsynet": "Hente inn opplysninger fra Arbeidstilsynet",
   "innhenting-bostyrer": "Hente inn opplysninger fra bostyrer",
   "innhenting-grensekontroll": "Hente inn opplysninger om grensepasseringer",

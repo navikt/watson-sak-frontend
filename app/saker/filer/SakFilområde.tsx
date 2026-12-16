@@ -5,7 +5,6 @@ import { Link as RouterLink, useFetcher } from "react-router";
 import { sporHendelse } from "~/analytics/analytics";
 import { Kort } from "~/komponenter/Kort";
 import type { MalId } from "~/saker/filer/dokument/maler";
-import type { KontrollsakSteg } from "~/saker/types.backend";
 import { RouteConfig } from "~/routeConfig";
 import { formaterDato } from "~/utils/date-utils";
 import { erTekniskFeilSvar } from "~/feilhåndtering/Innsendingsfeil";
@@ -19,11 +18,9 @@ import type { DokumentNode, FilResponse } from "./typer";
 
 function OpprettDokumentKnapp({
   sakId,
-  steg,
   visNyeInnhentingsmaler,
 }: {
   sakId: string;
-  steg: KontrollsakSteg;
   visNyeInnhentingsmaler: boolean;
 }) {
   const action = RouteConfig.API.SAK_DOKUMENTER.replace(":sakId", sakId);
@@ -63,7 +60,6 @@ function OpprettDokumentKnapp({
       {åpen && (
         <OpprettDokumentModal
           åpen
-          steg={steg}
           oppretter={fetcher.state !== "idle"}
           svar={tekniskFeilSvar}
           visNyeInnhentingsmaler={visNyeInnhentingsmaler}
@@ -103,8 +99,6 @@ interface SakFilområdeProps {
   mapper?: string[];
   /** Saksreferansen, brukt til å bygge lenker og opprette-handlingen. */
   sakId: string;
-  /** Sakens steg. Styrer hvilke dokumentmaler som kan velges. */
-  steg: KontrollsakSteg;
   /** Om brukeren kan opprette og redigere dokumenter. Standard: `true` */
   redigerbar?: boolean;
   /** Om brukeren kan laste opp filer og endre mapper. Standard: samme verdi som `redigerbar`. */
@@ -132,7 +126,6 @@ export function SakFilområde({
   filer,
   mapper = [],
   sakId,
-  steg,
   redigerbar = true,
   kanLasteOppFiler = redigerbar,
   kanEndreFiler = false,
@@ -283,7 +276,6 @@ export function SakFilområde({
               {redigerbar && (
                 <OpprettDokumentKnapp
                   sakId={sakId}
-                  steg={steg}
                   visNyeInnhentingsmaler={visNyeInnhentingsmaler}
                 />
               )}
