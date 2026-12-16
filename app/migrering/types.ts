@@ -22,18 +22,18 @@ export const statusEtikett: Record<Migreringsstatus, string> = {
   SKAL_IKKE_FLYTTES: "Skal ikke flyttes",
 };
 
-export type IkkeFlyttesBegrunnelse = "DUPLIKAT" | "FEILREGISTRERING" | "ANNET";
+export type IkkeFlyttesBegrunnelse = "DUPLIKAT" | "FEILREGISTRERING" | "ALLEREDE_FLYTTET";
 
 export const IKKE_FLYTTES_BEGRUNNELSER: readonly IkkeFlyttesBegrunnelse[] = [
   "DUPLIKAT",
   "FEILREGISTRERING",
-  "ANNET",
+  "ALLEREDE_FLYTTET",
 ];
 
 export const ikkeFlyttesBegrunnelseEtikett: Record<IkkeFlyttesBegrunnelse, string> = {
   DUPLIKAT: "Duplikat",
   FEILREGISTRERING: "Feilregistrering",
-  ANNET: "Annet",
+  ALLEREDE_FLYTTET: "Allerede flyttet",
 };
 
 /** Hvorfor, av hvem og når saken ble markert som «Skal ikke flyttes». */
