@@ -689,7 +689,7 @@ describe("MigreringInnhold", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Bekreft" }));
 
       expect(await screen.findByText("Du må velge en begrunnelse")).not.toBeNull();
-      for (const navn of ["Duplikat", "Feilregistrering", "Allerede flyttet"]) {
+      for (const navn of ["Duplikat", "Feilregistrering", "Annet"]) {
         expect(screen.getByRole("radio", { name: navn })).not.toBeNull();
       }
       expect(screen.getAllByRole("radio")).toHaveLength(3);
@@ -730,7 +730,7 @@ describe("MigreringInnhold", () => {
       fireEvent.click(
         screen.getByRole("button", { name: "Marker PID 100245 som skal ikke flyttes" }),
       );
-      fireEvent.click(await screen.findByRole("radio", { name: "Allerede flyttet" }));
+      fireEvent.click(await screen.findByRole("radio", { name: "Annet" }));
       fireEvent.click(screen.getByRole("button", { name: "Bekreft" }));
 
       expect(await screen.findByText(/allerede påbegynt, flyttet eller markert/)).not.toBeNull();

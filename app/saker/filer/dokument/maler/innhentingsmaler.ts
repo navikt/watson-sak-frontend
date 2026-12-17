@@ -9,7 +9,7 @@ import {
   p,
   pMedVariabler,
   rad,
-  tabell,
+  oppstilling,
   variabel,
 } from "./node-builders";
 
@@ -73,7 +73,7 @@ export function innhentingArbeidstilsynetMal(): DokumentInnhold {
     p(
       "Nav kontroll undersøker om utbetalinger fra Nav er korrekte. I den forbindelse trenger vi opplysninger om",
     ),
-    tabell(
+    oppstilling(
       rad(celle("Navn på virksomhet:"), celle("")),
       rad(celle("Org.nr.:"), celle("")),
       rad(celle("Periode:"), celle("")),

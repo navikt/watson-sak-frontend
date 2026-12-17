@@ -9,7 +9,7 @@ import {
   p,
   pMedVariabler,
   rad,
-  tabell,
+  oppstilling,
   ul,
   variabel,
 } from "./node-builders";
@@ -18,7 +18,7 @@ import {
 export function innhentingsbrevmal(): DokumentInnhold {
   return mal([
     dokumentHeader("Innhentingsbrev"),
-    tabell(
+    oppstilling(
       rad(celle("Til:"), celle("[arbeidsgiver]")),
       rad(celle("Deres ref.:"), celle("")),
       rad(celle("Vår ref.:"), celle(pMedVariabler(variabel("saksnummer")))),

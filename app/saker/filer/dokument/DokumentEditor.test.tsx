@@ -109,6 +109,47 @@ describe("DokumentEditor", () => {
     expect(screen.getByLabelText("Slett tabell")).toBeDefined();
   });
 
+  it("gir nye tabeller rammer og lar saksbehandleren slå dem av og på", async () => {
+    const onEndring = vi.fn();
+    renderEditor({ onEndring });
+
+    expect(screen.queryByLabelText("Vis rammer")).toBeNull();
+    fireEvent.click(await screen.findByLabelText("Sett inn tabell"));
+
+    const rammeknapp = await screen.findByLabelText("Vis rammer");
+    expect(rammeknapp.getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector("table")?.classList.contains("uten-rammer")).toBe(false);
+    const sisteInnhold = () => JSON.stringify(onEndring.mock.lastCall?.[0]);
+    expect(sisteInnhold()).toContain('"rammer":true');
+
+    fireEvent.click(rammeknapp);
+
+    await waitFor(() => {
+      expect(document.querySelector("table")?.classList.contains("uten-rammer")).toBe(true);
+    });
+    expect(screen.getByLabelText("Vis rammer").getAttribute("aria-pressed")).toBe("false");
+    expect(sisteInnhold()).toContain('"rammer":false');
+  });
+
+  it("viser gamle tabeller uten topptekst og uten rammeflagg uten rammer, slik PDF-en gjør", async () => {
+    renderEditor({
+      startInnhold: [
+        {
+          type: "table",
+          children: [
+            {
+              type: "tr",
+              children: [{ type: "td", children: [{ type: "p", children: [{ text: "Celle" }] }] }],
+            },
+          ],
+        },
+      ],
+    });
+
+    const celle = await screen.findByText("Celle");
+    expect(celle.closest("table")?.classList.contains("uten-rammer")).toBe(true);
+  });
+
   it("viser kulepunkter som listepunkter, også inne i tabeller", async () => {
     renderEditor({
       startInnhold: [

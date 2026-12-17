@@ -50,7 +50,7 @@ const kandidatSchema = z.object({
   fullfortType: z.enum(["FLYTTET", "ALLEREDE_FLYTTET"]).nullish(),
   ikkeFlyttes: z
     .object({
-      begrunnelse: z.enum(["DUPLIKAT", "FEILREGISTRERING", "ALLEREDE_FLYTTET"]),
+      begrunnelse: z.enum(["DUPLIKAT", "FEILREGISTRERING", "ANNET"]),
       navIdent: z.string(),
       tidspunkt: z.string(),
     })

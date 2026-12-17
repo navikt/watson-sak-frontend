@@ -9,7 +9,7 @@ import {
   p,
   pMedVariabler,
   rad,
-  tabell,
+  oppstilling,
   ul,
   variabel,
 } from "./node-builders";
@@ -21,7 +21,7 @@ export function anmeldelsemal(): DokumentInnhold {
       "Anmeldelse",
       "jf. offl. § 24 andre ledd andre punktum, jf. § 13, jf. Nav-loven § 7",
     ),
-    tabell(
+    oppstilling(
       rad(celle("Til:"), celle("[Sted] politidistrikt, [postboks], [postnummer]")),
       rad(celle("Dato:"), celle(pMedVariabler(variabel("dagens-dato")))),
       rad(celle("Deres referanse:"), celle("")),
@@ -405,7 +405,7 @@ export function anmeldelsemal(): DokumentInnhold {
 
     p("Vennlig hilsen"),
     pMedVariabler("Nav kontroll ", variabel("avdeling")),
-    tabell(
+    oppstilling(
       rad(celle("[Navn]"), celle(pMedVariabler(variabel("saksbehandler")))),
       rad(celle("avdelingsdirektør"), celle("rådgiver/seniorrådgiver")),
     ),
