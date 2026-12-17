@@ -4,8 +4,10 @@ import type { TElement } from "platejs";
 import { useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { TASTATURSTEG, flyttSkillelinje, prosentbredder } from "./kolonnebredder";
+import { harRammer } from "./rammer";
+import type { TabellMedRammer } from "./rammer";
 
-type TabellElementType = TElement & { colSizes?: number[] };
+type TabellElementType = TabellMedRammer & { colSizes?: number[] };
 
 function antallKolonner(element: TElement): number {
   const førsteRad = element.children[0] as TElement | undefined;
@@ -18,6 +20,9 @@ function antallKolonner(element: TElement): number {
  *
  * Saksbehandleren endrer bredden ved å dra i skillelinjene mellom kolonnene, eller ved å
  * fokusere en skillelinje og bruke piltastene.
+ *
+ * Tabeller uten rammer får klassen `uten-rammer`. Editoren viser da stiplede hjelpelinjer,
+ * mens PDF-en ikke har linjer (se `harRammer`).
  */
 export function TabellElement(props: PlateElementProps<TabellElementType>) {
   const { editor, element, children } = props;
@@ -78,7 +83,11 @@ export function TabellElement(props: PlateElementProps<TabellElementType>) {
 
   return (
     <PlateElement {...props} as="div" className="relative">
-      <table ref={tabellRef} style={{ tableLayout: "fixed", width: "100%" }}>
+      <table
+        ref={tabellRef}
+        className={harRammer(element) ? undefined : "uten-rammer"}
+        style={{ tableLayout: "fixed", width: "100%" }}
+      >
         <colgroup>
           {bredder.map((bredde, indeks) => (
             <col key={indeks} style={{ width: `${bredde}%` }} />
