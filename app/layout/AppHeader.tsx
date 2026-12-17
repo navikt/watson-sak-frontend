@@ -118,6 +118,7 @@ export function AppHeader() {
       >
         <IdentifikatorSøkefelt
           label="Søk i saker"
+          placeholder="Søk"
           name="søketekst"
           variant="secondary"
           size="small"

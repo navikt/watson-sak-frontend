@@ -324,3 +324,15 @@
     animation: none;
   }
 }
+
+/*
+ * Hurtigsøket i toppmenyen (SAK-96): sterkere kant på søkefeltet og søkeknappen
+ * slik at feltet skiller seg tydelig fra den mørke headeren. Anbefalt av Aksel.
+ */
+[data-hurtigsøk-skjema] .aksel-search__input:not([aria-invalid="true"]) {
+  border-color: var(--ax-border-neutral-strong);
+}
+
+[data-hurtigsøk-skjema] .aksel-search__button-search[data-variant="secondary"] {
+  --__axc-button-border-color: var(--ax-border-neutral-strong);
+}
