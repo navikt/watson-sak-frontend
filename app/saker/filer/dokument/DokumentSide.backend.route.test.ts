@@ -69,6 +69,8 @@ const sak = {
 
 beforeEach(() => {
   brukerstatus.erLesebruker = false;
+  // Standardverdi for alle grupper, slik at hver gruppe kan kjøres alene med `-t`.
+  mockHentDokumentvariabler.mockReset().mockResolvedValue({ avdeling: "vest" });
 });
 
 describe("DokumentSide loader — kommentarfeil", () => {
@@ -82,7 +84,6 @@ describe("DokumentSide loader — kommentarfeil", () => {
       arkivert: null,
     });
     mockHentDokumentHistorikk.mockResolvedValue({ items: [] });
-    mockHentDokumentvariabler.mockResolvedValue({ avdeling: "vest" });
     mockHentKommentarliste.mockResolvedValue(lagListe());
   });
 
