@@ -59,8 +59,8 @@ export function tabell(...rader: Node[]): Node {
 }
 
 /**
- * Tabell uten rammer, brukt til oppstillingen øverst i malene (logo, mottaker, referanser).
- * Det er oppsett, ikke tabelldata.
+ * Tabell uten rammer, brukt til oppsett og ikke tabelldata: oppstillingen øverst i malene
+ * (logo, mottaker, referanser), feltlister og signaturblokker.
  */
 export function oppstilling(...rader: Node[]): Node {
   return { type: "table", rammer: false, children: rader };

@@ -10,7 +10,6 @@ import {
   pMedVariabler,
   rad,
   oppstilling,
-  tabell,
   ul,
   variabel,
 } from "./node-builders";
@@ -406,7 +405,7 @@ export function anmeldelsemal(): DokumentInnhold {
 
     p("Vennlig hilsen"),
     pMedVariabler("Nav kontroll ", variabel("avdeling")),
-    tabell(
+    oppstilling(
       rad(celle("[Navn]"), celle(pMedVariabler(variabel("saksbehandler")))),
       rad(celle("avdelingsdirektør"), celle("rådgiver/seniorrådgiver")),
     ),
