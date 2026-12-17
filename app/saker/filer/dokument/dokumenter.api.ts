@@ -16,6 +16,19 @@ import {
 } from "../mock-data.server";
 import { byggMalInnhold, MAL_NAVN, type MalId } from "./maler";
 
+/**
+ * Godtar bare stier på samme opprinnelse. Nettlesere tolker bakstrek som skråstrek,
+ * så `/\evil.com` blir `//evil.com` og må avvises sammen med `//evil.com`.
+ */
+function erTryggInternSti(verdi: unknown): verdi is string {
+  return (
+    typeof verdi === "string" &&
+    verdi.startsWith("/") &&
+    !verdi.startsWith("//") &&
+    !verdi.includes("\\")
+  );
+}
+
 function lesValgtMal(formData: FormData): { malId: MalId; erStraffesak: boolean } | null {
   const malId = formData.get("malId");
   if (typeof malId !== "string" || !Object.hasOwn(MAL_NAVN, malId)) {
@@ -74,11 +87,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         await backendApi.slettDokument(token, sakReferanse, docId);
 
         const redirectTo = formData.get("redirectTo");
-        if (
-          typeof redirectTo === "string" &&
-          redirectTo.startsWith("/") &&
-          !redirectTo.startsWith("//")
-        ) {
+        if (erTryggInternSti(redirectTo)) {
           return redirect(redirectTo);
         }
         return { ok: true as const };
@@ -125,11 +134,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       // Det hindrer at React Router revaliderer den nå-døde dokument-loaderen (som ville
       // gitt 404). Treet på saksvisningen sender ingen redirectTo og revalideres som vanlig.
       const redirectTo = formData.get("redirectTo");
-      if (
-        typeof redirectTo === "string" &&
-        redirectTo.startsWith("/") &&
-        !redirectTo.startsWith("//")
-      ) {
+      if (erTryggInternSti(redirectTo)) {
         return redirect(redirectTo);
       }
       return { ok: true as const };
