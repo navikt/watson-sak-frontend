@@ -7,3 +7,15 @@ import type { Kodeverk } from "~/saker/api.server";
 export function finnEnhetsnavn(enheter: Kodeverk["enheter"], kode: string): string {
   return enheter.find((enhet) => enhet.kode === kode)?.beskrivelse ?? kode;
 }
+
+/**
+ * Verdien til dokumentvariabelen «avdeling» i mockmodus: hovedavdelingens navn med små
+ * bokstaver («vest»), slik at «Nav kontroll » + avdeling blir «Nav kontroll vest».
+ * Mot backend løses variabelen av watson-admin-api, som også mapper underenheter.
+ */
+export function tilAvdelingsvariabel(
+  enheter: Kodeverk["enheter"],
+  kode: string,
+): string | undefined {
+  return enheter.find((enhet) => enhet.kode === kode)?.beskrivelse.toLowerCase();
+}

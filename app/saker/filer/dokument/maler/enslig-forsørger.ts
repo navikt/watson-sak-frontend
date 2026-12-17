@@ -180,7 +180,7 @@ export function ensligForsørgerRapportmal({
     p("Vi bistår gjerne hvis dere har spørsmål i saken."),
     pMedVariabler("Kontaktperson: ", variabel("saksbehandler")),
     p("Vennlig hilsen"),
-    pMedVariabler("NAV Kontroll ", variabel("avdeling")),
+    pMedVariabler("Nav kontroll ", variabel("avdeling")),
     pMedVariabler(variabel("saksbehandler")),
     p("Fagansvarlig rådgiver"),
 

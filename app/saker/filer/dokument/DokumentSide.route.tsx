@@ -1,6 +1,6 @@
 import { ArrowLeftIcon, TrashIcon } from "@navikt/aksel-icons";
 import { Button, Detail, HStack, VStack } from "@navikt/ds-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   isRouteErrorResponse,
   Link as RouterLink,
@@ -13,8 +13,6 @@ import { DokumentIkkeFunnet } from "~/feilhåndtering/DokumentIkkeFunnet";
 import { Feilmelding } from "~/feilhåndtering/Feilmelding";
 import { INNSENDINGSFEIL } from "~/feilhåndtering/feilmeldinger";
 import { hentTekniskFeilId } from "./lagringsfeil";
-import { finnEnhetsnavn } from "~/kodeverk/enheter";
-import { useKodeverk } from "~/kodeverk/useKodeverk";
 import { MiljøtilpassetTittel } from "~/layout/MiljøtilpassetTittel";
 import { RouteConfig } from "~/routeConfig";
 import { DokumentTre } from "~/saker/filer/DokumentTre";
@@ -564,7 +562,6 @@ export default function DokumentSide() {
     variabelVerdier,
     miljø,
   } = useLoaderData<typeof loader>();
-  const kodeverk = useKodeverk();
   const [søkeparametre] = useSearchParams();
 
   // Dyplenker fra sakshistorikk og varsler kan be om kommentarpanelet og en
@@ -573,17 +570,6 @@ export default function DokumentSide() {
   const startSidepanel =
     ønsketSidepanel === KOMMENTAR_SIDEPANEL_VERDI ? ("kommentarer" as const) : undefined;
   const startKommentartraadId = søkeparametre.get(KOMMENTARTRAAD_QUERY);
-
-  // Saken lagrer enhetskoden, men i dokumentteksten skal «avdeling» vise enhetsnavnet.
-  const variablerTilVisning = useMemo(
-    () => ({
-      ...variabelVerdier,
-      avdeling: variabelVerdier.avdeling
-        ? finnEnhetsnavn(kodeverk.enheter, variabelVerdier.avdeling)
-        : variabelVerdier.avdeling,
-    }),
-    [variabelVerdier, kodeverk.enheter],
-  );
 
   // `key` på dokument-id sørger for at all lokal redigeringstilstand (tittel, innhold,
   // editor-instans og autolagring) nullstilles når man navigerer til et annet dokument
@@ -601,7 +587,7 @@ export default function DokumentSide() {
       kanRedigere={kanRedigere}
       kanEndreMapper={kanEndreMapper}
       kanFlytteDokumenter={kanFlytteDokumenter}
-      variabelVerdier={variablerTilVisning}
+      variabelVerdier={variabelVerdier}
       erDemo={miljø === "demo"}
       startSidepanel={startSidepanel}
       startKommentartraadId={startKommentartraadId}

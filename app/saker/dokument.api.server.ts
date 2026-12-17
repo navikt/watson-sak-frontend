@@ -5,6 +5,7 @@ import type {
   DokumentNode,
 } from "~/saker/filer/typer";
 import { dokumentNodeSchema } from "./types.backend";
+import { z } from "zod";
 import { sti as byggSti } from "./sti-param.server";
 import {
   dokumentResponseSchema,
@@ -118,4 +119,24 @@ export async function slettDokument(token: string, sakId: string, docId: string)
   });
   kastHvisIkkeFunnet(respons);
   if (!respons.ok) await håndterFeil(respons, "Kunne ikke slette dokument");
+}
+
+const dokumentvariablerSchema = z.object({ avdeling: z.string() });
+
+export type Dokumentvariabler = z.infer<typeof dokumentvariablerSchema>;
+
+/**
+ * Henter variabelverdiene som bare backend kan løse riktig (sakens hovedavdeling),
+ * slik at redigereren viser nøyaktig det samme som PDF-en.
+ */
+export async function hentDokumentvariabler(
+  token: string,
+  sakId: string,
+): Promise<Dokumentvariabler> {
+  const respons = await fetch(apiUrl(byggSti`/api/v1/kontrollsaker/${sakId}/dokumentvariabler`), {
+    headers: authHeaders(token),
+  });
+  kastHvisIkkeFunnet(respons);
+  if (!respons.ok) await håndterFeil(respons, "Kunne ikke hente dokumentvariabler");
+  return parseEllerKastFeil(dokumentvariablerSchema, await respons.json(), "hentDokumentvariabler");
 }

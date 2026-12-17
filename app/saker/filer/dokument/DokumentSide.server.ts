@@ -17,6 +17,8 @@ import {
 import { hentStegbaserteSaksregler } from "../../stegregler";
 import { hentMapperstier, hentMapperstierFraMock } from "../mapper/mapper.server";
 import { getSaksenhet } from "~/saker/selectors";
+import { tilAvdelingsvariabel } from "~/kodeverk/enheter";
+import { mockKodeverk } from "~/testing/mock-store/kodeverk.server";
 import { tekniskFeilSvar } from "~/feilhåndtering/teknisk-feil.server";
 import { hentKommentarliste as hentKommentarlisteFraBackend } from "./kommentarer/kommentarer.api.server";
 import { hentKommentarliste as hentKommentarlisteFraMock } from "./kommentarer/mock-data.server";
@@ -29,15 +31,16 @@ import type { VariabelVerdier } from "./variabler/variabel-typer";
 function byggVariabelVerdier(
   sak: KontrollsakResponse,
   innlogget: Awaited<ReturnType<typeof hentInnloggetBruker>>,
+  avdeling: string | undefined,
 ): VariabelVerdier {
   return {
     navn: sak.personNavn,
     fødselsnummer: sak.personIdent,
     saksnummer: `Sak ${sak.id}`,
     saksbehandler: innlogget.name,
-    // "Avdeling" er enheten registrert på saken, ikke saksbehandlerens egen enhet —
-    // de er ofte like, men saken kan være overført til/fra en annen enhet.
-    avdeling: getSaksenhet(sak) || undefined,
+    // Sakens hovedavdeling med små bokstaver («vest»). Mot backend løses den av
+    // watson-admin-api, samme sted som PDF-en, så redigerer og PDF alltid er like.
+    avdeling,
   };
 }
 
@@ -70,26 +73,38 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     // Kommentarene hentes parallelt med dokument og historikk, slik at panelet er
     // fylt allerede ved første render. Feiler kommentarkallet, vil vi fortsatt vise
     // dokumentet – kommentarer skal ikke kunne blokkere saksbehandlingen.
-    const [sak, dokument, dokumentHistorikk, kommentarresultat, mapper] = await Promise.all([
-      backendApi.hentKontrollsak(token, sakReferanse),
-      backendApi.hentDokument(token, sakReferanse, docId),
-      // Backend skjuler dokumenthistorikk (404) på avsluttede saker. Det skal ikke
-      // hindre visning av det arkiverte dokumentet.
-      backendApi
-        .hentDokumentHistorikk(token, sakReferanse, docId)
-        .catch((feil: unknown) => (harStatus(feil, 404) ? null : Promise.reject(feil))),
-      hentKommentarlisteFraBackend(token, sakReferanse, docId)
-        .then((liste) => ({ liste, feilet: false }))
-        .catch((feil: unknown): { liste: Kommentarliste | null; feilet: true } => {
-          if (erUtloggetFeil(feil)) throw feil;
-          logger.warn("Kunne ikke hente kommentarer for dokument", {
-            docId,
-            feiltype: feil instanceof Error ? feil.name : typeof feil,
-          });
-          return { liste: null, feilet: true };
-        }),
-      hentMapperstier(token, sakReferanse),
-    ]);
+    const [sak, dokument, dokumentHistorikk, kommentarresultat, mapper, avdeling] =
+      await Promise.all([
+        backendApi.hentKontrollsak(token, sakReferanse),
+        backendApi.hentDokument(token, sakReferanse, docId),
+        // Backend skjuler dokumenthistorikk (404) på avsluttede saker. Det skal ikke
+        // hindre visning av det arkiverte dokumentet.
+        backendApi
+          .hentDokumentHistorikk(token, sakReferanse, docId)
+          .catch((feil: unknown) => (harStatus(feil, 404) ? null : Promise.reject(feil))),
+        hentKommentarlisteFraBackend(token, sakReferanse, docId)
+          .then((liste) => ({ liste, feilet: false }))
+          .catch((feil: unknown): { liste: Kommentarliste | null; feilet: true } => {
+            if (erUtloggetFeil(feil)) throw feil;
+            logger.warn("Kunne ikke hente kommentarer for dokument", {
+              docId,
+              feiltype: feil instanceof Error ? feil.name : typeof feil,
+            });
+            return { liste: null, feilet: true };
+          }),
+        hentMapperstier(token, sakReferanse),
+        // Mangler avdelingen, vises variabelen tom. Det skal ikke blokkere dokumentet.
+        backendApi
+          .hentDokumentvariabler(token, sakReferanse)
+          .then((variabler) => variabler.avdeling)
+          .catch((feil: unknown) => {
+            if (erUtloggetFeil(feil)) throw feil;
+            logger.warn("Kunne ikke hente dokumentvariabler", {
+              feiltype: feil instanceof Error ? feil.name : typeof feil,
+            });
+            return undefined;
+          }),
+      ]);
 
     const kanSe = kanLeseSaksinnhold(sak, innlogget);
 
@@ -135,7 +150,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         !innlogget.erLesebruker &&
         kanEndreSak(sak, innlogget) &&
         hentStegbaserteSaksregler(sak.steg).kanLasteOppFiler,
-      variabelVerdier: byggVariabelVerdier(sak, innlogget),
+      variabelVerdier: byggVariabelVerdier(sak, innlogget, avdeling),
       miljø: env.ENVIRONMENT,
     };
   }
@@ -184,7 +199,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     kanRedigere: tilgang.kanRedigereDokumenter && !dokument.arkivert,
     kanEndreMapper: tilgang.kanLasteOppFiler,
     kanFlytteDokumenter: tilgang.kanEndreFiler,
-    variabelVerdier: byggVariabelVerdier(tilgang.sak, innlogget),
+    variabelVerdier: byggVariabelVerdier(
+      tilgang.sak,
+      innlogget,
+      tilAvdelingsvariabel(mockKodeverk.enheter, getSaksenhet(tilgang.sak)),
+    ),
     miljø: env.ENVIRONMENT,
   };
 }
