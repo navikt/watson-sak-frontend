@@ -65,8 +65,14 @@ async function kallAlleredeFlyttet(
 function feilstatus(response: Response, operasjon: string): 404 | 409 | "feil" {
   kastHvisUtlogget(response);
   if (response.status >= 500) throw response;
+  // 404 og 409 er forventede svar når saksbehandleren velger en sak som ikke finnes eller er koblet fra før.
+  // Modalen viser en melding for dem, så de er ikke tekniske feil.
+  if (response.status === 404 || response.status === 409) {
+    logger.info(`Kunne ikke ${operasjon} som allerede flyttet`, { status: response.status });
+    return response.status;
+  }
   logger.error(`Kunne ikke ${operasjon} som allerede flyttet`, { status: response.status });
-  return response.status === 404 || response.status === 409 ? response.status : "feil";
+  return "feil";
 }
 
 /** Henter én side. Hvis siden er forbi siste side (for eksempel etter at saker er flyttet), vises siste side. */
