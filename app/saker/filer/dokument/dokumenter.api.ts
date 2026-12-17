@@ -19,13 +19,17 @@ import { byggMalInnhold, MAL_NAVN, type MalId } from "./maler";
 /**
  * Godtar bare stier på samme opprinnelse. Nettlesere tolker bakstrek som skråstrek,
  * så `/\evil.com` blir `//evil.com` og må avvises sammen med `//evil.com`.
+ * URL-parseren fjerner også tabulator, linjeskift og andre kontrolltegn, så `/<tab>/evil.com`
+ * ville blitt `//evil.com`. Alle kontrolltegn avvises derfor.
  */
 function erTryggInternSti(verdi: unknown): verdi is string {
   return (
     typeof verdi === "string" &&
     verdi.startsWith("/") &&
     !verdi.startsWith("//") &&
-    !verdi.includes("\\")
+    !verdi.includes("\\") &&
+    // oxlint-disable-next-line no-control-regex
+    !/[\u0000-\u001f\u007f]/.test(verdi)
   );
 }
 
