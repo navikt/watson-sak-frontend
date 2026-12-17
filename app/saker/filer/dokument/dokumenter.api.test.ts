@@ -278,12 +278,23 @@ describe("dokumenter.api DELETE", () => {
     expect(hentDokument(state(), String(sak.id), docId)).toBeUndefined();
   });
 
-  it("ignorerer redirectTo som ikke er en trygg intern URL", async () => {
-    const { ref, docId } = settOppSakMedDokument({ eier: eierMeg, deltMed: [], steg: "UTREDES" });
+  it.each([
+    "https://evil.example.com",
+    "//evil.example.com",
+    "/\\evil.example.com",
+    "/\t/evil.example.com",
+    "/\n/evil.example.com",
+    "/\r/evil.example.com",
+  ])("ignorerer redirectTo som ikke er en trygg intern URL (%s)", async (redirectTo) => {
+    const { ref, docId } = settOppSakMedDokument({
+      eier: eierMeg,
+      deltMed: [],
+      steg: "UTREDES",
+    });
 
     const formData = new FormData();
     formData.set("docId", docId);
-    formData.set("redirectTo", "https://evil.example.com");
+    formData.set("redirectTo", redirectTo);
 
     const resultat = await action({
       request: new Request("http://localhost", { method: "DELETE", body: formData }),
