@@ -7,6 +7,7 @@ import {
   BulletListIcon,
   ImageIcon,
   NumberListIcon,
+  SquareGridIcon,
   TableIcon,
   TagIcon,
 } from "@navikt/aksel-icons";
@@ -47,6 +48,8 @@ import {
   SlettTabellIkon,
 } from "./tabell-ikoner";
 import { AvindenterIkon, IndenterIkon } from "./verktøylinje-ikoner";
+import { harRammer } from "./tabell/rammer";
+import type { TabellMedRammer } from "./tabell/rammer";
 
 /** Sporer hvilken formateringsknapp som brukes, knyttet til riktig dokument. */
 const FormaterContext = createContext<(etikett: string) => void>(() => {});
@@ -147,7 +150,9 @@ export function Verktøylinje({
   onSettInnVariabel: (variabelId: VariabelId) => void;
 }) {
   const editor = useEditorState();
-  const erITabell = !!editor.api.above({ match: { type: TablePlugin.key } });
+  const tabellOver = editor.api.above<TabellMedRammer>({ match: { type: TablePlugin.key } });
+  const erITabell = !!tabellOver;
+  const tabellHarRammer = tabellOver ? harRammer(tabellOver[0]) : false;
   const toolbarRef = useRef<HTMLDivElement>(null);
   const [aktivEtikett, settAktivEtikett] = useState("Skrifttype");
 
@@ -330,7 +335,14 @@ export function Verktøylinje({
               <Skillelinje />
               <VerktøyKnapp
                 etikett="Sett inn tabell"
-                onClick={() => insertTable(editor, { rowCount: 3, colCount: 3, header: true })}
+                onClick={() => {
+                  insertTable(editor, { rowCount: 3, colCount: 3, header: true }, { select: true });
+                  // Nye tabeller får rammer eksplisitt, se tabell/rammer.ts.
+                  const nyTabell = editor.api.above({ match: { type: TablePlugin.key } });
+                  if (nyTabell) {
+                    editor.tf.setNodes<TabellMedRammer>({ rammer: true }, { at: nyTabell[1] });
+                  }
+                }}
               >
                 <TableIcon aria-hidden />
               </VerktøyKnapp>
@@ -350,6 +362,19 @@ export function Verktøylinje({
                   </VerktøyKnapp>
                   <VerktøyKnapp etikett="Slett rad" onClick={() => deleteRow(editor)}>
                     <SlettRadIkon aria-hidden />
+                  </VerktøyKnapp>
+                  <VerktøyKnapp
+                    etikett="Vis rammer"
+                    aktiv={tabellHarRammer}
+                    onClick={() => {
+                      if (!tabellOver) return;
+                      editor.tf.setNodes<TabellMedRammer>(
+                        { rammer: !tabellHarRammer },
+                        { at: tabellOver[1] },
+                      );
+                    }}
+                  >
+                    <SquareGridIcon aria-hidden />
                   </VerktøyKnapp>
                   <VerktøyKnapp etikett="Slett tabell" onClick={() => deleteTable(editor)}>
                     <SlettTabellIkon aria-hidden />

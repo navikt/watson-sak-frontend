@@ -9,6 +9,7 @@ import {
   p,
   pMedVariabler,
   rad,
+  oppstilling,
   tabell,
   ul,
   variabel,
@@ -21,7 +22,7 @@ export function anmeldelsemal(): DokumentInnhold {
       "Anmeldelse",
       "jf. offl. § 24 andre ledd andre punktum, jf. § 13, jf. Nav-loven § 7",
     ),
-    tabell(
+    oppstilling(
       rad(celle("Til:"), celle("[Sted] politidistrikt, [postboks], [postnummer]")),
       rad(celle("Dato:"), celle(pMedVariabler(variabel("dagens-dato")))),
       rad(celle("Deres referanse:"), celle("")),

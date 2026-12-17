@@ -53,8 +53,17 @@ export function ul(items: string[]): Node {
   };
 }
 
+/** Datatabell med rammer. */
 export function tabell(...rader: Node[]): Node {
-  return { type: "table", children: rader };
+  return { type: "table", rammer: true, children: rader };
+}
+
+/**
+ * Tabell uten rammer, brukt til oppstillingen øverst i malene (logo, mottaker, referanser).
+ * Det er oppsett, ikke tabelldata.
+ */
+export function oppstilling(...rader: Node[]): Node {
+  return { type: "table", rammer: false, children: rader };
 }
 
 export function rad(...celler: Node[]): Node {
@@ -74,7 +83,7 @@ export function topptekst(innhold: string | Node): Node {
 }
 
 export function metadataTabell(): Node {
-  return tabell(
+  return oppstilling(
     rad(celle("Til:"), celle("")),
     rad(celle("Fra:"), celle(pMedVariabler("Nav kontroll ", variabel("avdeling")))),
     rad(celle("Dato:"), celle(pMedVariabler(variabel("dagens-dato")))),
@@ -103,8 +112,8 @@ function navLogoCelle(): Node {
  */
 export function brevTilBrukerHeader(): Node[] {
   return [
-    tabell(rad(navLogoCelle())),
-    tabell(
+    oppstilling(rad(navLogoCelle())),
+    oppstilling(
       rad(celle("Til:"), celle(pMedVariabler(variabel("navn")))),
       rad(celle("Adresse:"), celle("[adresse]")),
       rad(celle("Vår ref.:"), celle(pMedVariabler(variabel("saksnummer")))),
@@ -120,7 +129,7 @@ export function brevTilBrukerHeader(): Node[] {
  */
 export function brevTilEksternHeader(): Node[] {
   return [
-    tabell(
+    oppstilling(
       rad(
         navLogoCelle(),
         celle({
@@ -134,7 +143,7 @@ export function brevTilEksternHeader(): Node[] {
         }),
       ),
     ),
-    tabell(
+    oppstilling(
       rad(celle("Dato:"), celle(pMedVariabler(variabel("dagens-dato")))),
       rad(celle("Deres referanse:"), celle("")),
       rad(celle("Vår referanse:"), celle(pMedVariabler(variabel("saksnummer")))),
@@ -159,7 +168,7 @@ export function dokumentHeader(
   hjemmel = "jf. Lov om off. § 13 jf. NAV-loven § 7",
 ): Node[] {
   return [
-    tabell(
+    oppstilling(
       rad(
         navLogoCelle(),
         celle({

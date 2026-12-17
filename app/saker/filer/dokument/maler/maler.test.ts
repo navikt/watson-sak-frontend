@@ -63,6 +63,7 @@ describe("rapportmaler", () => {
     expect(innhold.slice(0, 2)).toEqual([
       {
         type: "table",
+        rammer: false,
         children: [
           {
             type: "tr",
@@ -310,5 +311,31 @@ describe("innhentings- og purrebrev til eksterne parter", () => {
     expect(
       JSON.stringify(byggMalInnhold({ malId: "purrebrev-nr-2", erStraffesak: false })),
     ).toContain("folketrygdloven § 25-12 andre ledd");
+  });
+});
+
+describe("tabellrammer i maler", () => {
+  const ALLE_MALER = Object.keys(MAL_KATEGORI) as MalId[];
+
+  function tabeller(noder: unknown[]): Record<string, unknown>[] {
+    return noder.flatMap((node) => {
+      if (!node || typeof node !== "object") return [];
+      const element = node as Record<string, unknown>;
+      const barn = tabeller((element.children as unknown[]) ?? []);
+      return element.type === "table" ? [element, ...barn] : barn;
+    });
+  }
+
+  it.each(ALLE_MALER)("%s: alle tabeller har eksplisitt rammeflagg", (malId) => {
+    const alle = tabeller(byggMalInnhold({ malId, erStraffesak: false }));
+
+    expect(alle.length).toBeGreaterThan(0);
+    for (const tabell of alle) expect(typeof tabell.rammer).toBe("boolean");
+  });
+
+  it.each(ALLE_MALER)("%s: øverste tabell er en oppstilling uten rammer", (malId) => {
+    const [øverste] = tabeller(byggMalInnhold({ malId, erStraffesak: false }));
+
+    expect(øverste.rammer).toBe(false);
   });
 });
