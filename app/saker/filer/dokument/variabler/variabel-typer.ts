@@ -18,7 +18,11 @@ export const STANDARD_VARIABLER: VariabelDefinisjon[] = [
   { id: "fødselsnummer", etikett: "Fødselsnummer", beskrivelse: "11 siffer" },
   { id: "saksnummer", etikett: "Saksnummer", beskrivelse: "Kontrollsakens nummer" },
   { id: "saksbehandler", etikett: "Saksbehandler", beskrivelse: "Innlogget behandler" },
-  { id: "avdeling", etikett: "Avdeling", beskrivelse: "Enheten registrert på saken" },
+  {
+    id: "avdeling",
+    etikett: "Avdeling",
+    beskrivelse: "Sakens avdeling med små bokstaver, f.eks. «vest»",
+  },
   { id: "dagens-dato", etikett: "Dagens dato", beskrivelse: "dd.mm.åååå" },
 ];
 

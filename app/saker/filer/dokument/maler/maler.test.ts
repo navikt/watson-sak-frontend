@@ -339,3 +339,30 @@ describe("tabellrammer i maler", () => {
     expect(øverste.rammer).toBe(false);
   });
 });
+
+type Node = { text?: string; variabelId?: string; children?: Node[] };
+
+/** Teksten rett foran hver «avdeling»-variabel i innholdet. */
+function tekstForanAvdeling(noder: Node[]): string[] {
+  return noder.flatMap((node) => {
+    const barn = node.children ?? [];
+    const her = barn.flatMap((b, i) =>
+      b.variabelId === "avdeling" ? [barn[i - 1]?.text ?? ""] : [],
+    );
+    return [...her, ...tekstForanAvdeling(barn)];
+  });
+}
+
+describe("avdeling-variabelen i maler", () => {
+  const alleMaler = Object.keys(MAL_KATEGORI) as MalId[];
+
+  it.each(
+    alleMaler.flatMap((malId) => [true, false].map((erStraffesak) => ({ malId, erStraffesak }))),
+  )("$malId (straffesak: $erStraffesak): står etter «Nav kontroll »", ({ malId, erStraffesak }) => {
+    const innhold = byggMalInnhold({ malId, erStraffesak }) as Node[];
+
+    for (const tekst of tekstForanAvdeling(innhold)) {
+      expect(tekst.endsWith("Nav kontroll ")).toBe(true);
+    }
+  });
+});

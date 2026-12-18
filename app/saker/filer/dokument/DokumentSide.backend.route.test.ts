@@ -11,6 +11,7 @@ const mockHentKontrollsak = vi.fn();
 const mockHentDokument = vi.fn();
 const mockHentDokumentHistorikk = vi.fn();
 const mockHentKommentarliste = vi.fn();
+const mockHentDokumentvariabler = vi.fn();
 const mockLagreDokument = vi.fn();
 const mockGjenopprettDokumentHistorikk = vi.fn();
 const { brukerstatus } = vi.hoisted(() => ({
@@ -39,6 +40,7 @@ vi.mock("~/saker/api.server", () => ({
   hentKontrollsak: mockHentKontrollsak,
   hentDokument: mockHentDokument,
   hentDokumentHistorikk: mockHentDokumentHistorikk,
+  hentDokumentvariabler: mockHentDokumentvariabler,
   lagreDokument: mockLagreDokument,
   gjenopprettDokumentHistorikk: mockGjenopprettDokumentHistorikk,
 }));
@@ -67,6 +69,8 @@ const sak = {
 
 beforeEach(() => {
   brukerstatus.erLesebruker = false;
+  // Standardverdi for alle grupper, slik at hver gruppe kan kjøres alene med `-t`.
+  mockHentDokumentvariabler.mockReset().mockResolvedValue({ avdeling: "vest" });
 });
 
 describe("DokumentSide loader — kommentarfeil", () => {
@@ -80,6 +84,30 @@ describe("DokumentSide loader — kommentarfeil", () => {
       arkivert: null,
     });
     mockHentDokumentHistorikk.mockResolvedValue({ items: [] });
+    mockHentKommentarliste.mockResolvedValue(lagListe());
+  });
+
+  it("bruker avdelingen backend løser, samme verdi som i PDF-en", async () => {
+    const resultat = await hent();
+
+    expect(resultat.variabelVerdier.avdeling).toBe("vest");
+  });
+
+  it("viser dokumentet uten avdeling når dokumentvariablene ikke kan hentes", async () => {
+    mockHentDokumentvariabler.mockRejectedValue(new Error("Backend utilgjengelig"));
+
+    const resultat = await hent();
+
+    expect(resultat.dokument.id).toBeDefined();
+    expect(resultat.variabelVerdier.avdeling).toBeUndefined();
+  });
+
+  it("lar utløpt sesjon ved henting av dokumentvariabler propagere", async () => {
+    mockHentDokumentvariabler.mockRejectedValue(
+      data("Sesjonen er utløpt. Logg inn på nytt.", { status: 401 }),
+    );
+
+    await expect(hent()).rejects.toMatchObject({ init: { status: 401 } });
   });
 
   it("viser dokumentet med retry-status ved ordinær kommentarfeil", async () => {

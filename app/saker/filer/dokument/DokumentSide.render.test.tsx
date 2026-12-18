@@ -78,7 +78,7 @@ function renderSide(kanRedigere: boolean) {
           fødselsnummer: "01010112345",
           saksnummer: "Sak 105",
           saksbehandler: "Test Saksbehandler",
-          avdeling: "hu424t",
+          avdeling: "nord",
         },
       }),
     },
@@ -181,7 +181,7 @@ describe("DokumentSide", () => {
     );
   });
 
-  it("viser enhetsnavnet, ikke enhetskoden, i «avdeling»-variabelen", async () => {
+  it("viser avdelingen fra loaderen uendret i «avdeling»-variabelen", async () => {
     renderSide(true);
 
     fireEvent.click(await screen.findByRole("button", { name: /Dokumenter/ }));
@@ -192,8 +192,8 @@ describe("DokumentSide", () => {
       within(sidepanel).getByRole("button", { name: "Sett inn variabelen Avdeling" }),
     );
 
-    expect(await screen.findByText("Nord")).toBeDefined();
-    expect(screen.queryByText("hu424t")).toBeNull();
+    expect(await screen.findByText("nord")).toBeDefined();
+    expect(screen.queryByText("Nord")).toBeNull();
   });
 
   it("viser slett-knapp når man kan redigere", async () => {

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getSaksreferanse } from "~/saker/id";
 import type { KontrollsakSaksbehandler, KontrollsakSteg } from "~/saker/types.backend";
 import { hentFordelingssaker } from "~/testing/mock-store/alle-saker.server";
+import { mockKodeverk } from "~/testing/mock-store/kodeverk.server";
 import { hentDokument, opprettDokument } from "~/testing/mock-store/dokumenter.server";
 import { hentMockState, resetDefaultSession } from "~/testing/mock-store/session.server";
 import type { Route } from "./+types/DokumentSide.route";
@@ -70,7 +71,7 @@ describe("DokumentSide loader", () => {
   it("gir eier på aktiv sak full redigeringstilgang", async () => {
     const { sak, ref, docId } = settOppSak({ eier: eierMeg, deltMed: [], steg: "UTREDES" });
     // Enheten settes eksplisitt så testen ikke avhenger av enheten i mockdataene.
-    sak.enhet = "4812";
+    sak.enhet = "gu301n";
 
     const resultat = await loader({
       request: testRequest,
@@ -87,22 +88,38 @@ describe("DokumentSide loader", () => {
       fødselsnummer: sak.personIdent,
       saksnummer: `Sak ${sak.id}`,
       saksbehandler: "Test Saksbehandler",
-      avdeling: "4812",
+      avdeling: "vest",
     });
   });
 
   it("bruker enheten registrert på saken, ikke saksbehandlerens egen enhet, som «avdeling»", async () => {
     const { sak, ref, docId } = settOppSak({ eier: eierMeg, deltMed: [], steg: "UTREDES" });
     // Saken er overført til en annen enhet enn saksbehandlerens (4812).
-    sak.enhet = "0400";
+    sak.enhet = "hu424t";
 
     const resultat = await loader({
       request: testRequest,
       params: { sakId: ref, docId },
     } as Route.LoaderArgs);
 
-    expect(resultat.variabelVerdier.avdeling).toBe("0400");
+    expect(resultat.variabelVerdier.avdeling).toBe("nord");
   });
+
+  it.each(mockKodeverk.enheter)(
+    "gir «avdeling» som hovedavdelingen med små bokstaver for $beskrivelse",
+    async ({ kode, beskrivelse }) => {
+      const { sak, ref, docId } = settOppSak({ eier: eierMeg, deltMed: [], steg: "UTREDES" });
+      sak.enhet = kode;
+
+      const resultat = await loader({
+        request: testRequest,
+        params: { sakId: ref, docId },
+      } as Route.LoaderArgs);
+
+      expect(resultat.variabelVerdier.avdeling).toBe(beskrivelse.toLowerCase());
+      expect(resultat.variabelVerdier.avdeling).not.toMatch(/kontroll|\d/i);
+    },
+  );
 
   it("gir delt-med skrivetilgang på aktiv sak", async () => {
     const { ref, docId } = settOppSak({
